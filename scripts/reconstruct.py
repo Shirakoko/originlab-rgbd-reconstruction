@@ -54,7 +54,19 @@ def run_view(args):
     return 0
 
 
+def run_blockout(args):
+    from src.reconstruction.blockout import export_layout
+    count, faces = export_layout(args.layout, args.out)
+    print(f"{args.out}: {count} editable primitives, {faces} triangles")
+    return 0
+
+
 def add_session_commands(cmds):
+    p = cmds.add_parser("blockout", help="Build a director's greybox GLB from a staged primitive layout (no TSDF)")
+    p.add_argument("--layout", type=Path, required=True, help="director-blockout/v1 YAML layout, in local ENU metres")
+    p.add_argument("--out", type=Path, required=True, help="New .glb file; existing files are never replaced")
+    p.set_defaults(run=run_blockout)
+
     p = cmds.add_parser("run", help="Reconstruct, export, evaluate, and open a session")
     p.add_argument("--session", type=Path, required=True)
     p.add_argument("--schema", type=Path, help="Reviewed field map (default: session reconstruction.yaml)")

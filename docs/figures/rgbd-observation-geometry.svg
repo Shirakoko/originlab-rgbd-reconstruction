@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="488" viewBox="0 0 920 488" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">RGB-D 观测的标定、反投影与静态筛选</title>
+  <desc id="desc">左上为帧键关联与深度码标定；右上为像素射线与轴深平面相交所得的世界点。下图在三个邻帧中比较观测和预测深度：一致为支持，更近可能遮挡，更远为自由空间冲突。</desc>
+  <style>
+    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #213946; font-size: 17px; }
+    .head { font-size: 21px; font-weight: 700; }
+    .key { fill: #086b62; font-weight: 700; }
+    .note { fill: #4b626e; font-size: 15px; }
+    .mono { font-family: Consolas, monospace; }
+    .line { fill: none; stroke: #4c6674; stroke-width: 1.8; stroke-linejoin: round; }
+    .ray { fill: none; stroke: #236793; stroke-width: 2.2; }
+    .rule { stroke: #cad6dc; fill: none; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#4c6674" stroke-width="1.5"/>
+    </marker>
+    
+  </defs>
+  <rect width="920" height="488" fill="#fbfcfd"/>
+
+  <text x="27" y="37" class="head"><tspan class="key">A　</tspan>帧同步与深度尺度</text>
+  <text x="480" y="37" class="head"><tspan class="key">B　</tspan>像素反投影与坐标变换</text>
+  <path d="M453 22v211 M24 249h872" class="rule"/>
+  <text x="28" y="84">RGB / 深度帧</text><text x="28" y="135">相机位姿键</text>
+  <g text-anchor="middle">
+    <g fill="#e5eff5" stroke="#96adba"><rect x="168" y="60" width="66" height="32" rx="3"/><rect x="252" y="60" width="66" height="32" rx="3"/><rect x="336" y="60" width="66" height="32" rx="3"/></g>
+    <text x="201" y="82">i</text><text x="285" y="82">i + 1</text><text x="369" y="82">i + 2</text>
+    <path d="M201 94l38 25m46-25l-39 25m123-25v25" class="line"/>
+    <text x="241" y="139" class="key">k</text><text x="369" y="139" class="key">k + 1</text>
+  </g>
+  <text x="28" y="183">深度码 → 逆对数 → 相对深度 → 米制 Z</text>
+  <text x="28" y="214" class="note">尺度依据：已知相机平移与跨帧 RGB 特征。</text>
+  <path d="M503 168H868" class="line" marker-end="url(#arrow)"/>
+  <path d="M610 79v120" stroke="#628997" stroke-width="3"/>
+  <path d="M786 58v146" stroke="#547584" stroke-dasharray="5 4"/>
+  <path d="M503 168L814 72" class="ray"/>
+  <circle cx="503" cy="168" r="4" fill="#203a4a"/><circle cx="610" cy="135" r="5" fill="#236793"/>
+  <circle cx="786" cy="81" r="6" fill="#08766b"/>
+  <text x="483" y="193" class="note">光心</text><text x="619" y="147" class="note">像素 (u, v)</text>
+  <text x="618" y="76" class="note">成像平面</text><text x="795" y="72" class="key">P</text>
+  <text x="821" y="190" class="note">光轴</text>
+  <path d="M503 199v6h283v-6" class="line"/><text x="580" y="228" text-anchor="middle">轴向深度 Z</text>
+  <text x="685" y="228" class="note">P → 逐帧位姿 (R, t) → 世界点</text>
+  <text x="28" y="287" class="head"><tspan class="key">C　</tspan>邻帧中的深度一致性</text>
+  <text x="504" y="284" class="note">○ 邻帧观测深度</text><text x="685" y="284" class="note">┆ 候选点的预测深度</text>
+  <g stroke="#dae2e6"><path d="M28 367H890 M28 407H890"/></g>
+  <text x="31" y="351">一致</text><text x="31" y="392">观测更近</text><text x="31" y="432">观测更远</text>
+  <g class="line" marker-end="url(#arrow)"><path d="M169 344H596"/><path d="M169 385H596"/><path d="M169 425H596"/></g>
+  <path d="M389 313v133" stroke="#456674" stroke-width="2" stroke-dasharray="4 4"/>
+  <g fill="#fbfcfd" stroke="#236793" stroke-width="3"><circle cx="390" cy="344" r="6"/><circle cx="281" cy="385" r="6"/><circle cx="509" cy="425" r="6"/></g>
+  <text x="612" y="351" class="key">支持</text><text x="612" y="392">可能被遮挡，不计冲突</text>
+  <text x="612" y="432" fill="#974125">自由空间冲突，剔除</text>
+  <text x="170" y="469" class="note">由近至远；实录需至少两个不同位姿键支持，且无冲突。</text>
+</svg>

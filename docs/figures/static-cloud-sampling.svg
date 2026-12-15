@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="189" viewBox="0 0 920 189" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">静态点云的体素聚合与离群点过滤</title>
+  <desc id="desc">局部切片中每个占用体素的样本被聚合为一个质心，统计离群点过滤剔除邻域距离异常的点；结果为点而非三角网格。</desc>
+  <style>
+    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #213946; font-size: 17px; }
+    .head { font-size: 21px; font-weight: 700; }
+    .key { fill: #086b62; font-weight: 700; }
+    .note { fill: #4b626e; font-size: 15px; }
+    .mono { font-family: Consolas, monospace; }
+    .line { fill: none; stroke: #4c6674; stroke-width: 1.8; stroke-linejoin: round; }
+    .ray { fill: none; stroke: #236793; stroke-width: 2.2; }
+    .rule { stroke: #cad6dc; fill: none; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#4c6674" stroke-width="1.5"/>
+    </marker>
+    <g id="lattice"><rect width="234" height="75" fill="#eef4f6"/><path d="M0 0h234v75H0z M26 0v75m26-75v75m26-75v75m26-75v75m26-75v75m26-75v75m26-75v75m26-75v75 M0 26h234M0 52h234" stroke="#c3d2d8" fill="none"/></g>
+    <g id="centres"><circle cx="39" cy="43" r="4.5"/><circle cx="80.33" cy="43" r="4.5"/><circle cx="112" cy="41.5" r="4.5"/><circle cx="149" cy="44.5" r="4.5"/></g>
+  </defs>
+  <rect width="920" height="189" fill="#fbfcfd"/>
+
+  <text x="26" y="34" class="head">静态采样</text><text x="341" y="34" class="head">每格一个质心</text><text x="657" y="34" class="head">离群点过滤</text>
+  <g fill="#236793">
+    <g transform="translate(31 57)"><use href="#lattice"/><g fill="#236793"><circle cx="33" cy="42" r="3"/><circle cx="40" cy="47" r="3"/><circle cx="44" cy="39" r="3"/><circle cx="79" cy="42" r="3"/><circle cx="80" cy="47" r="3"/><circle cx="82" cy="40" r="3"/><circle cx="108" cy="44" r="3"/><circle cx="116" cy="39" r="3"/><circle cx="147" cy="43" r="3"/><circle cx="151" cy="46" r="3"/><circle cx="224" cy="7" r="3"/></g></g>
+    <g transform="translate(344 57)"><use href="#lattice"/><use href="#centres"/><circle cx="224" cy="7" r="4.5"/></g>
+    <g transform="translate(659 57)"><use href="#centres"/><path d="M218 1l12 12m0-12l-12 12" fill="none" stroke="#974125" stroke-width="1.7" stroke-dasharray="3 2"/></g>
+  </g>
+  <g class="line" marker-end="url(#arrow)"><path d="M279 96h42"/><path d="M591 96h43"/></g>
+  <text x="26" y="161" class="note">世界网格的局部切片</text><text x="341" y="161" class="note">按原始采样数合并位置与颜色</text><text x="657" y="161" class="note">输出离散点，不连接三角面</text>
+</svg>

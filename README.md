@@ -1,95 +1,125 @@
-# World Model Reconstruction｜游戏 RGB-D 静态场景重建
+# 游戏 RGB-D 静态场景重建与导演台灰模
 
-把游戏录制中的同步深度、相机内参和位姿变成可从新角度查看的静态点云或三角网格，再沿原相机轨迹渲染，与录屏逐帧对照。输入不是单独一个 MP4：**深度决定表面离相机多远，位姿决定不同帧里的表面如何拼在一起，RGB 为表面提供颜色，也用于检查投影是否对齐。**
+同一段游戏实录可以生成两种用途不同的场景。**重建粗模**把多帧深度合成一张网格，用于检查相机拍到了哪些表面、哪里还有缺面。**导演台灰模**用盒体、圆柱和台阶表示场景中的主要物体，便于调整走位和构图。它按场景布局独立生成，不是粗模去色或降面的结果。
 
-## 1. 先看效果：原片与固定网格
+## 同机位视频对比
 
-**[播放 12 秒实录对比](outputs/reconstruction/origin-d5389-0000-0719/original_vs_reconstruction.mp4)** · [打开 3D 网格（GLB）](outputs/reconstruction/origin-d5389-0000-0719/mesh.glb) · [逐帧校验记录](outputs/reconstruction/origin-d5389-0000-0719/video_verification.json)
+两版均取自原始录屏第 0–719 帧（12 秒，60 fps）。左侧为原始画面，右侧为固定模型沿原相机轨迹的渲染结果。第 360 帧（00:06）同时包含前景圆桌、后方祭台及两者之间的通道，可作为对照两种表示的参考帧。
 
-左边是原始游戏画面，右边是一张**固定的三角网格**：每一帧只移动相机，不重新生成场景。看第 6 秒的圆桌、台阶和铺装地面：桌面位置和台阶轮廓能对上，地砖纹理明显变糊，移动角色没有被当作静态模型保留下来。右侧暗底表示射线没有命中网格，不是用原片补出的背景。
+> 实录视频和模型仅供获授权的本机内部评估，不随 Git 分发。仓库提供可独立播放的[合成场景对比视频](docs/figures/sequence-labelled-comparison.mp4)。若阅读器不支持内嵌播放，可使用下方 MP4 链接。
 
-<video controls muted playsinline preload="none" width="100%" poster="outputs/reconstruction/origin-d5389-0000-0719/comparison_poster.jpg">
+### 原始录屏与重建粗模
+
+<video controls muted playsinline preload="none" width="100%" aria-label="原版与重建粗模的同机位对比" poster="outputs/reconstruction/origin-d5389-0000-0719/comparison_poster.jpg">
   <source src="outputs/reconstruction/origin-d5389-0000-0719/original_vs_reconstruction.mp4" type="video/mp4">
 </video>
 
-| 对比 | 覆盖范围 | 适合看什么 |
+[播放粗模对比（MP4）](outputs/reconstruction/origin-d5389-0000-0719/original_vs_reconstruction.mp4) · [第 6 秒对照图](outputs/reconstruction/origin-d5389-0000-0719/comparison_poster.jpg) · [粗模 GLB](outputs/reconstruction/origin-d5389-0000-0719/mesh.glb)
+
+粗模包含 **449,999 个三角面**。圆桌边缘和台阶高差在原机位下仍可辨认；地砖纹理由顶点颜色近似，细节较原片模糊。深色背景表示射线未命中网格。
+
+### 原始录屏与导演台灰模
+
+<video controls muted playsinline preload="none" width="100%" aria-label="原版与导演台灰模的同机位对比" poster="outputs/reconstruction/origin-d5389-director/same-camera.jpg">
+  <source src="outputs/reconstruction/origin-d5389-director/director-replay.mp4" type="video/mp4">
+</video>
+
+[播放灰模对比（MP4）](outputs/reconstruction/origin-d5389-director/director-replay.mp4) · [第 6 秒对照图](outputs/reconstruction/origin-d5389-director/same-camera.jpg) · [灰模 GLB](outputs/reconstruction/origin-d5389-director/director.glb) · [全场轴测图](outputs/reconstruction/origin-d5389-director/stage-plan.jpg)
+
+灰模包含 **8 组、50 个可独立编辑的体块，共 1,336 个三角面**。圆柱体表示桌面，地台和阶梯表示祭台；模型保留镜头中的相对尺寸、位置和遮挡关系，不包含砖缝、火焰或角色。地面米格仅用于回放时判断尺度。
+
+## 重建与布景流程
+
+两版的**建模方法不同，回放原理相同**。以圆桌为例，粗模通过深度观测估计桌面的位置和轮廓；灰模则先在布局文件里指定一个扁圆柱，再由代码生成桌面。
+
+| 建模路径 | 形状来源 | 模型生成 |
 | --- | --- | --- |
-| [实录：12 秒主片](outputs/reconstruction/origin-d5389-0000-0719/original_vs_reconstruction.mp4) | 原片 0–12 秒，720 帧，60 FPS | 连续移动镜头下的空间布局和缺面。整段独立融合为 449,999 个三角面；两侧各为 480 × 270。 |
-| [实录：1 秒诊断片](outputs/reconstruction/origin-d5389-300-359/original_vs_reconstruction.mp4) | 同一 Session 的 5–6 秒，60 帧，60 FPS | 仅用这 60 帧重建的另一份模型，不是主片剪辑。[点云](outputs/reconstruction/origin-d5389-300-359/points.ply) 和 [深度对照与报告](outputs/reconstruction/origin-d5389-300-359/quality.md) 可单独检查。 |
-| [合成：可随仓库播放](docs/figures/sequence-labelled-comparison.mp4) | 100 帧，30 FPS，约 3.33 秒 | 比较原始 RGB 和 4 cm 体素网格；移动前景在左侧经过，却不会留在右侧静态场景里。 |
+| 重建粗模 | 多帧深度中反复观测到的静态表面 | Open3D 融合深度（TSDF），再用 Marching Cubes 提取三角网格。 |
+| 导演台灰模 | 本案例由 Codex 参照原片轮廓和深度测量，将部件形状、尺寸和位置写入布局文件 | 建模脚本读取布局，用 trimesh 生成部件并导出分组 GLB。 |
 
-前两项只在有授权产物的本机可打开。若 Markdown 阅读器不支持内嵌视频，请用表中的 MP4 链接，或打开[真实录屏第 6 秒的左右对照图](outputs/reconstruction/origin-d5389-0000-0719/comparison_poster.jpg)；普通克隆请看第三项。
-
-**合成样例：哪些颜色差异是几何误差？** 从左到右是 RGB、观测深度、网格深度和「网格 − 观测」残差。红色前景只在原始观测里，因此它在残差图上可见，不表示背景重建失败。
-
-[![合成序列第 0、49、99 帧的 RGB、观测深度、网格深度和残差；点击播放同帧对比视频](docs/figures/sequence-labelled-preview.png)](docs/figures/sequence-labelled-comparison.mp4)
-
-## 2. 技术路径：从录制数据到逐帧对比
+**共用回放流程：** 固定模型 → 沿原相机轨迹发射像素射线 → 用 Open3D 找到最近的表面 → 为该像素着色，与同帧原片并排显示。两版在着色时才有区别：粗模使用网格顶点的颜色，灰模使用灰色材质、光照与阴影。
 
 ```mermaid
-flowchart LR
-    A[RGB、深度、内参与位姿] --> B[按帧关联并核验尺度]
-    B --> C[反投影到同一世界坐标系]
-    C --> D[筛掉动态或缺少支持的观测]
-    D --> P[按体素聚合点云]
-    D --> M[TSDF 积分与网格提取]
-    M --> R[沿原相机轨迹渲染]
-    A -->|同帧 RGB| V[左右拼接与帧时间校验]
-    R --> V
+flowchart TD
+    A["RGB、深度、相机内参与位姿"] --> B["帧同步与深度尺度标定"]
+    B --> C["深度反投影至世界坐标系"]
+    C --> D["跨视角静态观测筛选"]
+    D --> E["Open3D：TSDF 融合与粗模提取"]
+    D --> P["可选点云：体素降采样与离群过滤"]
+    C --> F["参照原片与测量结果编写布局"]
+    F --> G["trimesh：灰模体块生成与分组"]
+    E --> H["Open3D：原机位射线求交"]
+    G --> H
+    H --> I["与同帧录屏对比"]
 ```
 
-1. **先对齐，再谈几何。** 取深度栅格自身的针孔内参，以显示顺序读取 RGB 和深度。实录的第 `i` 帧用 `depth_meta[i].camera_frame` 关联帧表中的有效位姿，不把 RGB 帧号直接当作相机键。12 秒有 720 个画面，但只对应 511 个不同的相机帧键。
-2. **把深度码变成有尺度的轴向距离。** 这个实录使用全范围 10-bit `log_sentinel_v3`，不能照搬合成样例的换算。案例适配器先按契约过滤无效码并逆对数，再利用已知相机平移和跨帧 RGB 特征轨迹拟合尺度，用不同时间段的轨迹检验重投影。所得尺度是**这条 Session 的估计**，不是官方通用公式，也不是物理测量真值。
-3. **把相机看到的点放到同一个世界。** 对像素 `(u,v)` 和轴向深度 `Z`，先算 `p_cam = Z · K⁻¹ · [u,v,1]ᵀ`，再用逐帧 `T_world_camera` 变到本地世界系。实录从 1920 × 1080 降到 480 × 270 时同步缩放内参；RGB 与深度确认配准后才给点着色。
-4. **先剔除前景，再融合背景。** 合成样例有实例掩码，可直接排除移动物体。实录没有可用实例真值，便把候选点投到前后第 2、6 帧：至少两个不同相机键的深度支持、且没有自由空间冲突才保留。更近的观测可能是遮挡，不算反证。主片中有 718 帧贡献了静态点，另两帧仍正常出现在视频里。
-5. **点云和网格回答不同问题。** 点云按体素聚合观测位置、颜色，再做离群点过滤，适合检查采样和尺度。网格将深度积分到截断符号距离场（TSDF），用 Marching Cubes 提取零等值面，清除碎片后简化；它提供可渲染的连续表面。实录采用约 12 cm 体素、48 cm 截断带；1 秒案例同时导出点云和网格，12 秒主片导出网格。
-6. **用固定模型回放，不把原片投到右侧。** 按原帧号取相机姿态，逐像素求射线与网格的首次交点，插值得到三角形顶点色；未命中保留暗底。与同帧 RGB 左右拼接为 H.264 后，重新解码每一帧，检查帧数、显示时间戳（PTS）和左右面板内容。这个检查验证视频没错帧，不验证几何绝对正确。
+### 深度标定、反投影与静态观测筛选
 
-通用实现：[帧读取](src/dataset/session.py) · [反投影与坐标变换](src/reconstruction/geometry.py) · [静态筛选](src/reconstruction/dynamics.py) · [点云融合](src/reconstruction/fusion.py) · [TSDF 网格](src/reconstruction/tsdf.py)。实录的尺度标定、相机键关联和视频导出属于该案例的本地适配，不是通用 `run` 自动完成的步骤。
+![观测预处理：A，视频帧按元数据关联位姿键，并将相对深度标定为米；B，像素射线与轴向深度平面相交确定空间点；C，对比邻帧的观测深度与预测深度，区分支持、遮挡和自由空间冲突。](docs/figures/rgbd-observation-geometry.svg)
 
-## 3. 验证：视频对齐、深度吻合、场景覆盖不是一回事
+1. **对齐帧号，确定深度尺度。** 每张深度图都要匹配采集时的相机位置和朝向（位姿）。本例的 720 个视频帧只引用了 511 个不同的相机帧编号，不能直接用视频帧号查位姿。脚本先剔除无效深度码、还原对数编码，再利用已知的相机移动距离和图像特征的跨帧位移估计尺度。这个换算只适用于本次实录。
+2. **把像素放回三维空间。** 相机内参 `K` 决定像素 `(u, v)` 的观察方向，深度 `Z` 给出表面沿光轴的距离。先算相机坐标 `p_cam = Z · K⁻¹ · [u, v, 1]ᵀ`，再用该帧的旋转和平移得到世界坐标 `p_world = R · p_cam + t`。这样，从不同机位看到的同一张桌子就能在同一坐标系里比较。
+3. **筛选静态表面。** 把候选点投回前后第 2、6 帧，比较它预计出现的深度与实际深度。两者接近，表示该帧支持这个点；实际表面更近，可能只是被前景遮住；实际表面明显更远，则说明候选点所在位置本应是空的。本例只保留至少两个不同相机帧编号支持、且没有冲突的点。合成样例有实例掩码，可直接按标注排除移动前景。
 
-| 检查对象 | 结果 | 能说明什么 |
-| --- | --- | --- |
-| 12 秒主片：交付完整性 | 720/720 帧回读，60 FPS，12.000 秒 | 原片与网格按相同帧序播放；这是**输入视角回放**，不是未见视角测试。 |
-| 实录相机与尺度标定 | 独立时间段的 14,657 个特征对应，重投影误差中位数 0.59 px（480 × 270） | 相机运动和估计深度可解释这段画面的位移；不能证明绝对几何精度。 |
-| 1 秒模型：6 个未参与该模型融合的后续帧 | 范围内有效观测的 97.18% 命中网格；73.56% 的深度误差 ≤8 cm，未命中也计入分母 | 检查相邻视角能否重现深度，包含运动前景。这两个比例**不属于 12 秒模型**，也不是完整地图覆盖率。 |
+### Open3D 多帧 TSDF 融合与表面提取
 
-合成场景有地面、后墙和两块面板的完整几何真值，因此还能测量“漏掉了多少表面”。两个参数组使用相同的 100 帧与实例掩码：
+![TSDF 融合原理：A，沿相机光轴标出观测表面前后的距离符号与截断边界；B，两个机位更新同一世界体素；C，在立方单元的三条异号边上插值并连接成三角面。](docs/figures/tsdf-volume-fusion.svg)
 
-| 体素 / 截断带 | 点数 | 三角面 | 输入视角深度吻合率（≤8 cm） | 完整真值覆盖率（≤8 cm） | 网格 → 真值距离 P95 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 4 / 12 cm | 74,975 | 19,999 | 98.85% | 45.37% | 8.4 mm |
-| 8 / 24 cm | 14,353 | 19,999 | 96.62% | 44.49% | 12.7 mm |
+**A · 单帧观测：表面在哪里。** Open3D 把空间分成小格（体素），记录各处在观测表面的前方还是后方。沿图 A 的相机光轴，若桌面深度为 3.0 m，2.9 m 处的距离差就是 +0.1 m，3.1 m 处则是 −0.1 m。TSDF（截断符号距离场）按截断距离 μ 将这些差值归一化；桌面后方超过 μ 的区域不由这一帧更新。负值只是表面附近的估计，不表示相机看到了桌子内部。
 
-细体素保留了更多观测细节，但相机从未拍到的背面并不会因此长出来。实录没有完整静态几何真值，不报告同口径的覆盖率或 Chamfer 距离。[指标定义与标定实验](docs/reconstruction.md#质量指标)
+**B · 多帧融合：更新同一个位置。** 相机移动后，Open3D 根据新机位把同一体素 X 投影到新的深度图，按权重更新已有估计。例如，两帧给出的归一化距离为 +0.20 和 +0.40，等权平均就是 +0.30。本例的小格边长为 **12 cm**，决定采样有多细；截断距离 **μ = 48 cm**，与相机的最大测距 **40 m** 是两个不同参数。
 
-## 4. 复现与资料索引
+**C · 零等值面提取。** `extract_triangle_mesh()` 使用 Marching Cubes 检查每个立方单元八个角的 TSDF 值。图 C 示出其中一种情形：只有一个角为负，与之相邻的三条边均发生符号变化。算法在这三条边上分别插值求零点，再将三个零点连接成一个三角面。相邻单元的面片构成网格。本例初次提取 **860,022 面**，经碎片清理和简化后导出 **449,999 面**；未观测到的背面不会自动补全。[TSDF 实现](src/reconstruction/tsdf.py) · [实录融合参数](outputs/reconstruction/origin-d5389-0000-0719/fusion.json)
 
-**从零运行公开样例**（Windows PowerShell，Python 3.11，在仓库根目录执行）：
+### 可选输出：静态点云
+
+![点云分支：同一世界网格内的原始采样点聚合为各体素的质心；过滤邻域距离异常的点后，保留离散空间样本。](docs/figures/static-cloud-sampling.svg)
+
+点云保留的是离散的三维点。脚本把同一小格中的采样合并为一个平均位置，再用 Open3D 去掉与周围点距离异常的样本。点云适合检查位置、尺度和采样密度；它与 TSDF 网格并行生成，不是粗模或灰模的输入。[点云实现](src/reconstruction/fusion.py)
+
+### 导演台灰模的参数化建模
+
+![灰模建模：根据轮廓和深度确定圆桌的半径与标高，在 YAML 中指定桌面的形状、尺寸与位置，再由 trimesh 生成保留桌面和桌柱层级的 GLB。](docs/figures/director-primitive-layout.svg)
+
+**选形发生在编写布局时。** 本次实录中，Codex 查看了不同机位下的画面，并用深度估计地标的位置和尺寸，据此将前景圆桌的桌面指定为扁圆柱、挡墙指定为长方体、入口楼梯指定为阶梯体。这些选择保存在[实录布局文件](data/v4/case-d5389/director-layout.yaml)（授权本机）；用户不需要逐件选择。当前程序没有从新录屏中自动识别或拟合这些形状的步骤。
+
+**生成网格由代码自动完成。** [导出器](src/reconstruction/blockout.py)读取每个部件的 `shape`（形状）、`size`（尺寸）和 `at`（位置）。例如，上图的[公开示例](configs/director-example.yaml)写的是 `shape: cylinder`、`size: [1.1, 0.12]`：代码就生成半径 1.1 m、厚 0.12 m 的桌面。桌面和桌柱分开导出，可以单独移动。重复运行会重建配置中指定的体块，不会重新判断桌面是圆是方。
+
+### 原机位回放与可见性计算
+
+![同机位回放：A，相机射线先命中桌面而非地面；B，从可见地面点朝光源发出的阴影射线被桌面阻挡；C，按同一帧号并置原片与模型渲染。](docs/figures/camera-ray-review.svg)
+
+回放时模型不动，只有相机沿录制轨迹移动。对每个像素，Open3D 的 `cast_rays()` 找出视线最先碰到的三角面。图 A 中，视线先碰到桌面，所以这个像素显示桌面，而不是后面的地面。这一步对两版模型相同。
+
+区别在**命中后如何着色**：粗模根据命中位置混合三角形三个顶点的颜色；灰模结合表面朝向和光照计算灰度，并用 `test_occlusions()` 检查通向光源的射线是否被挡住（图 B）。最后，两版都将结果与同帧原片并排显示（图 C），不把原片当作模型贴图。[粗模回放脚本](data/v4/case-d5389/compare_video.py) · [灰模回放脚本](data/v4/case-d5389/director_review.py)（授权本机）
+
+## 环境配置与示例复现
+
+以下命令适用于 Windows PowerShell 和 Python 3.11，在仓库根目录执行。两组示例均不依赖授权实录。
 
 ```powershell
 uv venv --python 3.11 .venv
 $p = ".\.venv\Scripts\python.exe"
 uv pip install --python $p -r requirements-dev.txt
 
+# 路径 A：生成带实例掩码的合成序列，融合为点云和网格
 if (-not (Test-Path 'data/sequence-labelled')) {
     & $p -m scripts.reconstruct demo sequence --out data/sequence-labelled --with-instances
 }
 & $p -m scripts.reconstruct run --session data/sequence-labelled --no-view
+
+# 路径 B：直接从布局导出一个可编辑的小舞台，不运行深度融合
+& $p -m scripts.reconstruct blockout --layout configs/director-example.yaml --out outputs/director-example.glb
 ```
 
-不用 uv 时，可用 `py -3.11 -m venv .venv` 和 `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`。仅处理已有数据可装 `requirements.txt`。去掉 `--no-view` 会在导出后打开 Open3D；首次运行的结果可用 `& $p -m scripts.reconstruct view outputs/reconstruction/sequence-labelled --frame 49` 重开。默认输出目录非空时自动加编号，自定义 `--out` 须为空或不存在。
+未安装 uv 时，可通过 `py -3.11 -m venv .venv` 创建虚拟环境，再使用虚拟环境的 Python 执行 `-m pip install -r requirements-dev.txt`。通用 `run` 默认输出到 `outputs/reconstruction/<Session名>`，重名时自动加编号；省略 `--no-view` 可打开交互式查看器。灰模导出不覆盖已有 GLB，重复运行须指定新文件名。PLY 使用本地右手坐标系，+Z 向上；两版 GLB 均为 +Y 向上。
 
-| 想做什么 | 去哪里 |
+| 主题 | 参考资料 |
 | --- | --- |
-| 接入一个新 Session | 先用 `probe` 看字段与码流，再用 `audit` 查帧数、时钟和同步。按真实契约编写 `reconstruction.yaml`，勿直接套用合成配置；[数据契约与命令](docs/reconstruction.md)、[示例配置](configs/sequence.yaml)。 |
-| 检查结果或导入建模工具 | 通用 `run` 的 `quality.md/json` 记录参数和结果；每组输出含模型、轨迹、帧统计和预览。PLY 为本地右手系、+Z 向上；GLB 为 +Y 向上，可用 Blender 打开。 |
-| 查看实录的完整交付与记录 | 授权本机：[12 秒案例索引](outputs/reconstruction/origin-d5389-0000-0719/README.md) · [1 秒质量报告](outputs/reconstruction/origin-d5389-300-359/quality.md)。 |
-| 检查代码改动 | `& $p -m pytest -q`；[测试用例](tests/) 覆盖解码、坐标、静态融合、TSDF 与结果复核。 |
+| RGB-D 数据接入 | [数据契约、命令与诊断手册](docs/reconstruction.md) · [连续序列字段配置](configs/sequence.yaml) |
+| 算法实现与测试 | [反投影](src/reconstruction/geometry.py) · [时序筛选](src/reconstruction/dynamics.py) · [TSDF](src/reconstruction/tsdf.py) · [测试集](tests/)（`& $p -m pytest -q`） |
+| 授权实录复现 | [粗模案例与离线缓存重建](outputs/reconstruction/origin-d5389-0000-0719/README.md) · [灰模布局与导出说明](outputs/reconstruction/origin-d5389-director/README.md)。实录的尺度标定和相机键关联由案例适配器完成，不属于通用 `run` 的默认流程。 |
 
-**适用边界：** 输出是观测支持的静态、顶点着色几何，不是原引擎地图或角色动画；不补洞，不保证水密，也不做位姿优化。需要碰撞体、精细材质或完整不可见区域时，不能把此网格当作原始游戏资产。
+## 数据许可与使用范围
 
-## 5. 数据使用边界
-
-[Origin Lab Game Recordings v4](https://huggingface.co/datasets/originlab/game-recordings-v4) 的样本仅限获授权的内部评估。实录、截图、视频、网格及详细实验记录保存在 Git 忽略的 `data/`、`outputs/` 中；未经书面同意不得公开或再分发。本次下载的数据与评估产物须在 **2027-01-14 前删除或停止使用**。`docs/figures/` 中随仓库提供的媒体仅来自本项目的合成样例。
+[Origin Lab Game Recordings v4](https://huggingface.co/datasets/originlab/game-recordings-v4) 的实录、画面及衍生模型仅限获授权的内部评估，保存在 Git 忽略的 `data/`、`outputs/` 中；不得再分发或未经书面同意公开。该批样本及评估产物须在 **2027-01-14 前删除或停止使用**。`docs/figures/` 中随仓库分发的视频与预览帧来自项目自制的合成场景，算法示意图不含实录数据。

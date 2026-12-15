@@ -1,0 +1,18 @@
+# Original miniature stage to demonstrate layout authoring; not based on recorded media.
+# ENU metres; "at" is bottom centre, yaw is in degrees about +Z.
+format: director-blockout/v1
+groups:
+  - name: Stage
+    parts:
+      - {name: Floor, shape: box, at: [0, 0, -0.4], size: [16, 12, 0.4], clay: floor}
+      - {name: Back_wall, shape: box, at: [0, 5.5, 0], size: [15, 0.4, 3]}
+  - name: Platform
+    at: [0, 2.5, 0]
+    parts:
+      - {name: Deck, shape: box, size: [6, 3, 1.2]}
+      - {name: Steps, shape: stairs, at: [0, -2.25, 0], size: [1.5, 3, 1.2], yaw: 90, steps: 4}
+  - name: Hero_table
+    at: [-3, -2, 0]
+    parts:
+      - {name: Stem, shape: cylinder, size: [0.32, 0.95]}
+      - {name: Top, shape: cylinder, at: [0, 0, 0.95], size: [1.1, 0.12], clay: landmark}

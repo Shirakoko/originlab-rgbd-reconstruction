@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="337" viewBox="0 0 920 337" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">原机位回放：首交点、阴影遮挡与同帧对照</title>
+  <desc id="desc">相机主射线先命中桌面，因此不显示被桌面挡住的地面。另一个可见地面点向光源发出的阴影射线被桌面阻挡。回放按同一帧号并置原片与固定模型渲染。</desc>
+  <style>
+    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #213946; font-size: 17px; }
+    .head { font-size: 21px; font-weight: 700; }
+    .key { fill: #086b62; font-weight: 700; }
+    .note { fill: #4b626e; font-size: 15px; }
+    .mono { font-family: Consolas, monospace; }
+    .line { fill: none; stroke: #4c6674; stroke-width: 1.8; stroke-linejoin: round; }
+    .ray { fill: none; stroke: #236793; stroke-width: 2.2; }
+    .rule { stroke: #cad6dc; fill: none; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l7 4-7 4" fill="none" stroke="#4c6674" stroke-width="1.5"/>
+    </marker>
+    <g id="sideTable"><path d="M183 121h84v6h-84z M219 127h10v54h-10z" fill="#c7d2d7" stroke="#5c7380" stroke-width="1.5"/><path d="M70 181h350" stroke="#778b94" stroke-width="1.5"/></g>
+    <g id="thumb"><path d="M8 51h85" stroke="#94a6ae"/><path d="M24 33h50v5H24z M47 38h5v13h-5z" stroke="#526674"/></g>
+  </defs>
+  <rect width="920" height="337" fill="#fbfcfd"/>
+
+  <text x="24" y="36" class="head"><tspan class="key">A　</tspan>相机射线与最近交点</text>
+  <text x="475" y="36" class="head"><tspan class="key">B　</tspan>光源可见性（灰模）</text>
+  <path d="M451 19v198 M24 224h872" class="rule"/>
+  <use href="#sideTable" transform="translate(5 0)"/><use href="#sideTable" transform="translate(449 0)"/>
+  <path d="M31 67h22v14H31z M53 70l7-4v13l-7-4z" fill="#d6e2e8" stroke="#536b77" stroke-width="1.5"/>
+  <text x="27" y="109" class="note">原机位</text>
+  <path d="M62 74L215 121" class="ray"/>
+  <path d="M215 121L410 181" fill="none" stroke="#7895a5" stroke-width="1.7" stroke-dasharray="5 4"/>
+  <circle cx="215" cy="121" r="5" fill="#08766b"/><text x="204" y="99" class="key">首交点</text>
+  <text x="323" y="205" class="note">被遮挡的地面</text>
+  <path d="M782 181L677 125" stroke="#a55932" stroke-width="2.3" fill="none"/>
+  <path d="M677 125L579 73" fill="none" stroke="#a55932" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <circle cx="578" cy="72" r="8" fill="#f6e2bf" stroke="#986a31"/><text x="482" y="72" class="note">朝向光源</text>
+  <circle cx="782" cy="181" r="5" fill="#236793"/><circle cx="677" cy="125" r="5" fill="#974125"/>
+  <text x="693" y="113" class="note">遮挡</text><text x="754" y="205" class="note">地面采样点</text>
+  <text x="26" y="263" class="head"><tspan class="key">C　</tspan>同帧并置</text>
+  <g transform="translate(204 239)">
+    <rect width="102" height="70" fill="#edf3f4" stroke="#80949e"/><rect x="106" width="102" height="70" fill="#f0f1f2" stroke="#80949e"/>
+    <use href="#thumb" x="0" fill="#93ada7"/><use href="#thumb" x="106" fill="#adb8bd"/>
+  </g>
+  <text x="433" y="265">左：原片第 i 帧　｜　右：同机位模型渲染</text>
+  <text x="433" y="297" class="note">粗模插值顶点色；灰模按法线与遮挡计算明暗。</text>
+</svg>
