@@ -62,9 +62,9 @@ $p = ".\.venv\Scripts\python.exe"
 
 ## Origin Lab 样本和数据契约
 
-**真实样本仍未验收。** README 和许可证可匿名读取，样本契约、遥测、索引与官方 loader 返回 HTTP 401。公开文件树能确认路径和大小，不能确认字段、数值、实际同步或坐标。数据和衍生成果仅按授权内部使用，不擅自发布；依样本条款遵守 30 天删除或停止使用要求。
+**2026-12-15 更新：** 已获授权读取一个真实 Session 并完成短片段内部评估。该案例核对了深度契约、逐帧元数据、相机位姿及 RGB 特征重投影；深度尺度由该 Session 的遥测估计，不能当作官方米制公式，也未用完整场景真值验收。原始数据、标定记录、网格与评估报告仅保存在 Git 忽略的本地目录。依样本条款遵守 30 天删除或停止使用要求。
 
-调研日期：2026-12-14（Asia/Shanghai）。仓库 revision：`528f0bf140eb3026e9d1910556a56e60ad81e4b9`。下表按「发布方文档声明」「公开目录观测」「尚未验证的样本字节」区分证据。
+以下是授权前的公开资料调研记录（2026-12-14，Asia/Shanghai），不是本次实录的运行报告。仓库 revision：`528f0bf140eb3026e9d1910556a56e60ad81e4b9`。下表保留当时「发布方文档声明」「公开目录观测」和「未能匿名核验」的区分，不将单一实录的结论推广到整个数据集。
 
 来源：[该 revision 的 README](https://huggingface.co/datasets/originlab/game-recordings-v4/resolve/528f0bf140eb3026e9d1910556a56e60ad81e4b9/README.md)、[公开仓库树 API](https://huggingface.co/api/datasets/originlab/game-recordings-v4/tree/528f0bf140eb3026e9d1910556a56e60ad81e4b9)、[样本目录](https://huggingface.co/datasets/originlab/game-recordings-v4/tree/main/samples)、[许可证](https://huggingface.co/datasets/originlab/game-recordings-v4/resolve/main/LICENSE.md)。
 
