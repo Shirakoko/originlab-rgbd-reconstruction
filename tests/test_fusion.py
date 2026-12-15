@@ -4,17 +4,20 @@ from types import SimpleNamespace
 
 import cv2
 import numpy as np
+import open3d as o3d
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
 from scripts.reconstruct import main
 from src.dataset.session import FRAME_TABLE, SessionReader
-from src.fixtures.sequence import build
-from src.fixtures.validation import evaluate
+from src.fixtures.sequence import STATIC, actor, build, camera
 from src.reconstruction.dynamics import Dynamics, temporal_filter
-from src.reconstruction.fusion import Settings, VoxelMap, fuse
+from src.reconstruction.fusion import VoxelMap, finish_cloud, voxel_map
 from src.reconstruction.geometry import transform_points
+from src.reconstruction.settings import ReconstructionSettings
+from src.reconstruction.static_frames import StaticSequence
+from src.visualization.review_frames import load_poses
 
 
 @pytest.fixture(scope="module", params=[False, True], ids=["temporal", "instances"])
@@ -94,7 +97,7 @@ def test_annotated_motion_boxes_and_invisible_tracks(tmp_path):
         gate.annotated_filter(4, 2, None, world, None)
 
 
-def test_cli_nested_ranges_are_independent(sequence, tmp_path, monkeypatch):
+def test_both_outputs_share_a_single_decode_per_configuration(sequence, tmp_path, monkeypatch):
     root, labelled = sequence
     seen = []
     get = SessionReader.get_depth
@@ -103,30 +106,38 @@ def test_cli_nested_ranges_are_independent(sequence, tmp_path, monkeypatch):
         return get(reader, index)
     monkeypatch.setattr(SessionReader, "get_depth", observe)
     dest = tmp_path / "output"
-    args = ["compare", "--start", "2", "--counts", "6", "10", "--session", str(root), "--out", str(dest), "--stride", "2"]
+    args = ["run", "--start", "2", "--count", "10", "--session", str(root), "--out", str(dest), "--no-view",
+            "--tsdf", ".04", ".12", "--tsdf", ".08", ".24", "--gt-samples", "1024"]
     assert main(args) == 0
-    assert seen == list(range(2, 8)) + list(range(2, 12))
-    for n in (6, 10):
-        out = dest / f"frames_{n:03}"
-        result = evaluate(out)
-        assert result["p95_to_static_surface_m"] < .035
-        assert result["max_camera_center_error_m"] < 1e-12 and result["max_camera_angle_error_deg"] < .00001
-        assert min(result["static_surface_cells_10cm"]) > 0
+    assert seen == list(range(2, 12)) * 2
+    report = json.loads((dest / "quality.json").read_text("utf-8"))
+    for v in report["variants"]:
+        files = {k: dest / p for k, p in v["files"].items()}
+        cloud = o3d.io.read_point_cloud(str(files["cloud_ply"]))
+        p = np.asarray(cloud.points)
+        d = np.stack([np.linalg.norm(p - np.clip(p, lo, hi), axis=1) for lo, hi in STATIC]).min(0)
+        assert np.quantile(d, .95) < .035
+        np.testing.assert_allclose(load_poses(files["trajectory"], 2, 12), np.stack([camera(i)[0] for i in range(2, 12)]),
+                                   rtol=0, atol=1e-12)
         if labelled:
-            assert result["actor_colored_vertices"] == result["vertices_over_8cm"] == 0
-            assert result["visible_centroid_vs_actor_center_max_m"] < .04
+            r, g, b = np.asarray(cloud.colors).T
+            assert not ((r > .65) & (b - g > .09)).any()
+            assert (d <= .08).all()
+            with files["objects"].open(newline="", encoding="utf-8") as stream:
+                tracks = list(csv.DictReader(stream))
+            assert [(int(row["frame"]), int(row["object_id"])) for row in tracks] == [(i, 5) for i in range(2, 12)]
+            for i, row in enumerate(tracks, 2):
+                position = [float(row[k]) for k in ("east_m", "north_m", "up_m")]
+                assert np.linalg.norm(position - np.mean(actor(i), axis=0)) < .04
         else:
-            assert result["fraction_over_8cm"] < .025 and not (out / "objects.csv").exists()
-        report = json.loads((out / "report.json").read_text())
-        c = report["counts"]
-        assert c["static_input"] > c["occupied_voxels"] > c["final_points"] > 0
-        assert c["sor_removed"] == c["occupied_voxels"] - c["final_points"]
+            assert (d > .08).mean() < .025 and "objects" not in files
+        c, stats = v["counts"], v["point_cloud"]
+        assert c["static_input"] > stats["occupied_voxels"] > stats["points"] > 0
+        assert stats["sor_removed"] == stats["occupied_voxels"] - stats["points"]
         assert sum(c.get(k, 0) for k in ("annotated_dynamic", "unknown_label", "free_space_conflict", "unconfirmed", "static_input")) == c["vertices"]
-    with (dest / "comparison.csv").open() as f:
-        assert [int(row["frames"]) for row in csv.DictReader(f)] == [6, 10]
-    assert cv2.imread(str(dest / "comparison.png")).shape[:2] == (514, 720)
+        assert cv2.imread(str(files["preview"])).shape[:2] == (679, 1118)
     assert main(args) == 2  # no overwrite
-    assert main(["fuse", "--session", str(root), "--end", "15", "--out", str(tmp_path / "oops")]) == 2
+    assert main(["run", "--no-view", "--session", str(root), "--end", "15", "--out", str(tmp_path / "oops")]) == 2
     assert not (tmp_path / "oops").exists()
 
 
@@ -136,22 +147,23 @@ def test_missing_duplicate_poses_fail_before_export(tmp_path):
     file = root / FRAME_TABLE
     rows = pq.read_table(file).to_pylist()
     pq.write_table(pa.Table.from_pylist([rows[0], rows[1], rows[1], rows[3], rows[4]]), file)
-    dest = tmp_path / "out"
     with SessionReader(root, schema=root / "reconstruction.yaml") as r:
         for start, stop in [(0, 5), (2, 5)]:
             with pytest.raises(ValueError, match="No unique matrix pose"):
-                fuse(r, start, stop, dest, Settings(offsets=(1,)))
-    assert not dest.exists()
+                StaticSequence(r, start, stop, ReconstructionSettings(offsets=(1,)))
 
 
 def test_refuse_unreviewed_sources_and_empty_static_map(sequence, tmp_path):
     root, _ = sequence
-    dest = tmp_path / "out"
     with SessionReader(root, schema=root / "reconstruction.yaml") as r:
         spec = r.config.pop("dynamics")
         with pytest.raises(ValueError, match="Review available"):
-            fuse(r, 0, 5, dest)
+            StaticSequence(r, 0, 5, ReconstructionSettings())
         r.config["dynamics"] = spec
+        opt = ReconstructionSettings(min_depth=10., max_depth=12.)
+        seq = StaticSequence(r, 0, 5, opt)
+        voxels = voxel_map(seq, opt)
+        for frame in seq:
+            voxels.add(frame.world, frame.rgb)
         with pytest.raises(ValueError, match="occupied static voxels"):
-            fuse(r, 0, 5, dest, Settings(min_depth=10., max_depth=12.))
-    assert not dest.exists()
+            finish_cloud(voxels, opt)

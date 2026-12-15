@@ -1,40 +1,49 @@
 # RGB-D 重建手册
 
-从同一个 Session 解码 RGB、深度和相机位姿，直接重建单帧或融合连续区间。相机点云采用右、下、前（RDF），世界点云采用本地东、北、上（ENU），单位为米；本地 ENU 不意味着已知游戏地理北向。不做 ICP、位姿修正、TSDF、Mesh 或补洞。
+同一个 Session 中的 RGB、深度和相机位姿同步读取。每组参数只解码与筛选所选帧一次，点云与网格使用相同的静态观测。结果使用米制本地东、北、上（ENU）坐标，不代表已知游戏地理北向。
 
 ## 命令与输出
 
-安装见 [README](../README.md)。以下在项目根目录执行；可对同一个已查明契约的 Session 直接调用所需命令。输出目录须为空或不存在。
+安装见 [README](../README.md)。给定已核验的 Session，一条命令同时完成点云、网格、导出、质量评估并打开查看器：
 
 ```powershell
 $p = ".\.venv\Scripts\python.exe"
-# 生成连续合成场景；已有样例可复用。需要开发依赖。
-& $p -m scripts.reconstruct demo sequence --out data/sequence-unlabelled
-& $p -m scripts.reconstruct demo sequence --out data/sequence-labelled --with-instances
+& $p -m scripts.reconstruct run --session data/sequence-labelled
 
-# 可选：检查字段、流同步并预览。
-& $p -m scripts.reconstruct probe data/sequence-unlabelled --output outputs/demo-probe.json
-& $p -m scripts.reconstruct audit data/sequence-unlabelled --schema data/sequence-unlabelled/reconstruction.yaml --out outputs/demo-audit
-& $p -m scripts.reconstruct preview data/sequence-unlabelled --schema data/sequence-unlabelled/reconstruction.yaml --out outputs/demo-preview --frames 0 50 99
+# 另选区间和参数、导出到新目录，不打开窗口。
+& $p -m scripts.reconstruct run --session data/sequence-labelled --start 20 --end 80 --tsdf 0.04 0.12 --out outputs/my-scene --no-view
 
-# 三种独立用法。
-& $p -m scripts.reconstruct frame --session data/sequence-unlabelled --frame 37 --out outputs/my-frame
-& $p -m scripts.reconstruct fuse --session data/sequence-unlabelled --start 20 --end 70 --out outputs/my-scene
-& $p -m scripts.reconstruct compare --session data/sequence-unlabelled --out outputs/my-temporal
-& $p -m scripts.reconstruct compare --session data/sequence-labelled --out outputs/my-labelled
-& $p -m scripts.reconstruct validate-demo outputs/my-temporal --out outputs/my-temporal/validation.json
-& $p -m scripts.reconstruct validate-demo outputs/my-labelled --out outputs/my-labelled/validation.json
+# 只重开已有结果，从源视频的第 49 帧开始查看。
+& $p -m scripts.reconstruct view outputs/my-scene --frame 49
 ```
 
-### 读取诊断
+`--schema FILE` 默认用 Session 下的 `reconstruction.yaml`。`--start` 是零基帧号，`--end` 不包含结束帧，也可用 `--count` 指定长度。省略长度时处理到 Session 声明的末尾；无帧数声明时必须提供 `--end` 或 `--count`。默认输出到 `outputs/reconstruction/<session名>/`，若已有结果会自动加编号。指定的 `--out` 必须为空或不存在。交互查看需要 OpenGL 桌面，`--no-view` 不影响计算和导出。
+
+右侧的下拉菜单切换参数、点云和网格，滑条与相邻帧按钮同步显示原始 RGB、观测深度、网格首次命中深度及有符号残差。3D 场景用黄色画相机轨迹、青色画当前视锥；`Camera view` 跳到当前相机视角。即使 3D 中显示的是点云，深度对照仍使用同一参数组的网格。两个深度面板使用同一轴向 Z 色标；默认残差饱和于 ±8 cm（蓝：网格更近；橙：网格更远；紫：观测有效但无网格命中；黑：观测无效）。原始画面和残差包含运动物体，不能把这些偏差当作静态重建错误。
+
+`quality.md` 可直接阅读，`quality.json` 记录所有参数、几何统计、耗时、适用的指标和文件路径。每组参数的结果平铺在一个目录：
+
+| 文件 | 内容 |
+| --- | --- |
+| `points.ply`、`mesh.ply` | 点云和三角网格，`(E,N,U)`、米、+Z 向上；仅在确认 RGB 配准时有顶点色。 |
+| `points.glb`、`mesh.glb` | `(E,U,-N)`、米、+Y 向上，顶点色已转线性。若导入器不支持 glTF POINTS，点云用 PLY。 |
+| `trajectory.csv` | 每帧光心、名义时间和 `T_world_camera`。列 `t00..t33` 为行主序，变换作用于相机 RDF 列向量。 |
+| `frames.csv`、`objects.csv` | 每帧的共享采样统计；仅有可用动态标注时输出对象轨迹。 |
+| `preview.png` | 首、中、末代表帧的 RGB、深度和残差对照。 |
+
+查看器核验字段映射及同步源文件的 SHA-256。向后跳帧时按显示序号从流首重放，不按估算时间戳寻址。移动结果时需保持与 Session 的相对路径，否则应重新生成。
+
+### 可选的数据诊断
+
+`probe` 检查元数据与流，`audit` 检查同步，`preview` 查看原始模态。这些命令用于调查陌生或无法直接重建的数据，不要求对已核验的 Session 单独运行。
 
 `audit.json` 记录实际帧数、格式与色彩范围、发布方审计、缺失/重复键、PTS、pose/QPC、深度与栅格检查。退出码 2 表示发现问题或无法完成命令。帧数与时钟是全流扫描，深度像素默认每 120 帧抽查一次；用 `--depth-step 1` 全查。`timing.csv` 中的名义时间是 `index/fps`，独立保存原生 PTS、time base 和 QPC；原始 QPC tick 不当成秒，也不填补视频时戳。裸 HEVC 通常只有解码序号。读真实样本时应额外与 FFmpeg 参考输出比对灰阶和 mask，并查看内容是否对齐；等帧数和恒定帧率本身不能排除错位。
 
 `preview` 输出逐帧合图、原始相机位置轨迹与 `sample_frames.json`。深度用每图独立的 P2–P98 伪彩，黑色是无效像素；不同图颜色不能直接比较绝对深度。Normal 预览是原始编码 RGB，不是 XYZ 向量真值。若需专门诊断相对深度、独立栅格和显示序，可用 `demo decoder --out data/synthetic`，字段映射为 [configs/synthetic.yaml](../configs/synthetic.yaml)；该样例不能用于米制重建。
 
-### 单帧点云
+### 单帧坐标诊断
 
-`frame`、`fuse` 和 `compare` 接受 `--schema FILE`，默认读取 Session 下的 `reconstruction.yaml`。通过 `--min-depth` 和 `--max-depth` 按轴向 Z（米）裁剪；`--stride N` 每隔 N 行、N 列采样。单帧默认输出到 `outputs/<session名>/frame_<六位帧号>/`：
+`frame` 是独立的标定诊断。它只看一帧、不做静态融合；接受 `--schema FILE`，通过 `--min-depth` 和 `--max-depth` 按轴向 Z（米）裁剪，可用 `--stride N` 每隔 N 行、N 列采样。诊断结果默认输出到 `outputs/<session名>/frame_<六位帧号>/`：
 
 | 输出 | 内容 |
 | --- | --- |
@@ -45,21 +54,11 @@ $p = ".\.venv\Scripts\python.exe"
 
 `--view` 依次打开 Open3D 的 RGB、米制深度伪彩、相机点云、世界点云窗口，关闭当前窗口进入下一项。3D 窗口可绕视；红/绿/蓝箭头表示相机 X/Y/Z，而非重着色的点。相机 RDF 表示右、下、前，世界 ENU 是本地右手参考基，并不意味着已知游戏中的地理北向。
 
-### 连续区间与帧数对比
+### 重建参数
 
-`compare` 默认从同一起点独立处理 10、50、100 帧，可用 `--start`、`--counts` 修改。`fuse` 的起点和终点用零基帧号，连续读取；每组独立计时。
+`--tsdf VOXEL_M BAND_M` 分别设置米制世界体素边长和 TSDF 截断带，可重复指定以比较同一批帧。默认比较 4 / 12 cm 和 8 / 24 cm。体素边长也用于点云降采样；截断带须为 1–16 个体素，和最大测距是两件事。 `--min-depth`、`--max-depth` 的默认范围是 [0.1, 8] m。内参使用原始深度栅格；Open3D 的 TSDF 积分要求无 skew。从 `T_world_camera` 取逆后传给积分器；不做位姿优化。
 
-`--end` 是开区间终点，可代替 `--count`。只在所选区间内寻找时序参照，不用第 11/51/101 帧的观测改善较短实验。视频首次定位可能需要从流首解码；帧关联始终用显示序号和显式位姿帧号，不用包编号。没有经核验的米制平面 Z、固定针孔 K、唯一有效 pose 或有效的动态处理声明就报错；不跳过坏帧、猜尺度或插值位姿。
-
-`fuse` 直接写入输出目录，`compare` 为每个长度创建 `frames_NNN/`：
-
-| 文件 | 内容 |
-| --- | --- |
-| `static.ply` | Open3D 二进制世界点云，若输入有经核验的颜色配准则含 RGB。 |
-| `trajectory.csv` | 每帧帧号、名义时间、光心 ENU 米、完整 `T_world_camera`；`t00..t33` 行主序列出矩阵，按列向量相乘。 |
-| `frames.csv`、`report.json` | 深度 mask/范围/抽样剔除，动态、冲突或无支持的数量，入图、体素化后与 SOR 后点数，耗时和世界 AABB 的 min/max/extent。 |
-| `objects.csv` | 仅标注路径：逐帧、逐稳定实例 ID 的位置、位置定义和有效采样数。 |
-| `comparison.csv`、`comparison.png` | 各长度同口径的统计；从保存的 PLY 和 CSV 读回绘制的同视角同尺度斜视、俯视和相机轨迹。 |
+网格用 Marching Cubes 提取，移除重复、退化三角形和孤立顶点；`--min-component-triangles` 默认剔除面数小于 12 的连通片，`--target-triangles` 默认降到约 20,000 面（0 关闭）。对测距更远的 Session，先用较大体素或较短区间；稀疏 TSDF 不是内存硬上限。不补洞，也不强制水密。
 
 ## Origin Lab 样本和数据契约
 
@@ -105,7 +104,7 @@ $session = "data/v4/samples/d5389dcf-d386-4f62-943c-478593f202cc"
 # 核验后再下载媒体；已有本地媒体无需下载。
 & $p -m scripts.reconstruct download --scope core
 & $p -m scripts.reconstruct audit $session --schema configs/local-origin.yaml --out outputs/origin-audit
-& $p -m scripts.reconstruct fuse --session $session --schema configs/local-origin.yaml --start 120 --count 100 --out outputs/my-origin
+& $p -m scripts.reconstruct run --session $session --schema configs/local-origin.yaml --start 120 --count 100 --out outputs/my-origin
 ```
 
 `--scope schema` 固定调研版本，仅下载小型契约、遥测/表、索引和官方 loader（不自动执行）；默认样本约 160 MB。核心媒体约 17.3 GB；`--scope full` 还会下载 HUD、mosaic 和其余遥测，约 33 GB。缺实样证据时不要套合成字段或凭引擎名猜坐标。
@@ -140,9 +139,15 @@ $session = "data/v4/samples/d5389dcf-d386-4f62-943c-478593f202cc"
 
 **时序规则。**先将候选点按同帧位姿变到世界系，再投到候选帧前后第 1、4 帧的深度网格，使用完整 K、像素中心偏移、最近邻深度。设预测轴深为 `z`，容差为 `0.035 m + 0.01 × z`。观测与预测接近表示支持；观测显著更远说明相应射线在候选位置应是空的，记为冲突；观测更近可能是遮挡，不投反对票。越界、相机后方或无效深度同样不投票。默认至少需要两个其他帧支持且零冲突，区间边缘不会降低门槛。可显式调 `--offsets`、`--min-views`、`--abs-m`、`--rel`；只有两帧时可用 `--offsets 1 --min-views 1`，证据更弱。
 
-重访太少、深度边缘、配准误差或快速转向会误删背景；暂停、切向同深运动、重复画面和随相机运动的物体可能漏过；一致性不等于实例分割。默认 Z 范围为 [0.1, 50] m（另排除天空、零、非有限值），可用 `--min-depth`、`--max-depth`、`--stride` 调节。
+重访太少、深度边缘、配准误差或快速转向会误删背景；暂停、切向同深运动、重复画面和随相机运动的物体可能漏过；一致性不等于实例分割。点云和网格都排除天空、零和非有限深度，只在所选区间内寻找时序参照，不使用区间外的帧改善结果。
 
-**合并。**静态候选在固定世界网格上通过 Open3D 的 voxel downsampling + trace 降采样。分块后按原始命中数加权合并质心和已配准 RGB，不重复平均质心。默认体素边长 5 cm。最后对整张图做 Open3D Statistical Outlier Removal（20 邻居、2 倍标准差），这是空间去噪，不是运动检测。顺序解码，缓存有限邻帧和点块；最终内存仍随已占用体素数增长。
+**点云融合。**静态观测在固定世界网格上降采样。体素质心和已配准 RGB 按每块原始命中数加权合并，再用 Open3D Statistical Outlier Removal 做空间去噪（默认 20 邻居、2 倍标准差，可用 `--sor-neighbors`、`--sor-std` 调节）。这不是运动检测。顺序解码并缓存有限邻帧和点块；内存仍随已占用体素数增长。
+
+## 质量指标
+
+- **输入视角深度吻合率**始终单列：最多 7 个等距输入帧，每帧至多 8,192 个经静态筛选的观测；网格第一个命中的轴向 Z 与观测相差 ≤8 cm 计为吻合。不命中计入分母。这是同一批输入的自洽检查，不是独立测试或完整场景覆盖率。
+- **几何真值指标**仅在有完整静态几何时输出。内置连续合成数据使用渲染器定义的四块完整静态表面（含未观察区域，不含运动演员）。其它数据默认省略这些指标；如有经核验的同世界系静态真值，传 `--gt-mesh FILE --gt-evidence "来源、完整性与米制 ENU 对齐依据"`。不做 ICP、缩放或事后配准。局部扫描或其它重建不能当完整真值。
+- **Chamfer L1**：默认每侧固定种子按面积采样 50,000 点，计算两个方向样本最近邻距离的均值再取平均；包含采样间距，会惩罚缺失的表面。**Point-to-Surface**：点到对方三角面最短距离，包含 Mesh ↔ GT 和点云 → GT 的均值、RMSE、P95、最大值。**Mesh Coverage**：完整真值按面积抽样后，距重建三角面不超过阈值的比例。**Normal Consistency**：距离阈值内的最近面法线取绝对点积，双向均值；任一方向无匹配时不报总体值。可调整 `--gt-samples` 和 `--gt-tolerance`（默认 0.08 m，不改变输入视角吻合率口径）。
 
 ## 合成验收
 
@@ -154,24 +159,11 @@ $session = "data/v4/samples/d5389dcf-d386-4f62-943c-478593f202cc"
 
 读回两份二进制 PLY：各 **21,312 点**，过滤 1,728 个天空像素。设计 Z = 2/3/4 m，HEVC 解码实测 2.00647/2.98728/4.00696 m，最大差约 1.28 cm（10-bit Log 量化）。测试以独立设计的标志点检查左右、上下、尺度、法线方向和厘米换米；重投影最大误差约 1.42e−14 px，刚体往返约 4.44e−16 m。后两项仅表明数值自洽，不能代替实样的坐标契约验证。单帧遮挡物后方没有观测，从侧方看见孔洞是预期结果。
 
-### 连续静态融合
+### 连续静态场景
 
-160×96、30 FPS，平移并转向的相机，地面、后墙、两块非对称静态面板和一个横向/纵深均运动的前景。不是重复已有帧；RGB、法线和 10-bit HEVC 深度逐帧渲染。两种输入的几何一致，无标注版本不交付实例 PNG。下表为本机 Python 3.11、Open3D 0.19、stride 1、默认重建参数的一次实测，非吞吐保证。每行独立计时，含位姿读取、解码、融合、SOR、PLY/轨迹落盘，不含 Python 启动、导入、SessionReader 初始化和额外对比图/真值检验。
+现有 `data/sequence-labelled` 含 100 帧同步 RGB 和深度（160×96、30 fps）：场景有地面、后墙、两块静态面板和移动前景。4 / 12 cm 组输出 74,975 个点和 19,999 个三角面：输入视角吻合率 **98.85%**，完整真值覆盖率 **45.37%**，已重建表面到真值的 P95 距离 **8.4 mm**。8 / 24 cm 组更快、点云更小，输入视角吻合率 96.62%，完整真值覆盖率 44.49%。
 
-| 处理方式 | 帧数 | 最终点数 | 秒 | 世界包围盒尺寸 E × N × U（m） | 静态表面覆盖估计（m²） | 距静态面 P95（cm） | 检出的前景残点 |
-| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
-| 无标注时序 | 10 | 24,743 | 0.267 | 7.78 × 3.40 × 3.11 | 35.93 | 1.96 | 81 |
-| 无标注时序 | 50 | 34,915 | 1.068 | 9.54 × 2.91 × 3.11 | 47.05 | 1.57 | 0 |
-| 无标注时序 | 100 | 48,565 | 2.142 | 11.89 × 3.34 × 3.11 | 64.89 | 1.58 | 1 |
-| 实例标注 | 10 | 25,853 | 0.325 | 7.96 × 2.94 × 3.11 | 38.09 | 1.98 | 0 |
-| 实例标注 | 50 | 36,014 | 0.975 | 9.70 × 2.93 × 3.11 | 48.64 | 1.58 | 0 |
-| 实例标注 | 100 | 49,672 | 1.886 | 11.96 × 3.20 × 3.11 | 65.87 | 1.58 | 0 |
-
-表面覆盖是合成真值专用指标：为距静态面不超过 8 cm 的点找最近的有限矩形，在该面的二维坐标中按 10 cm 方格去重并求面积。它描述看见的表面，不是包围盒体积或完整率。前景残点由渲染器专属颜色独立检出；这六组中与偏离所有静态表面超过 8 cm 的点数一致。保留所有区间结果，没有用短实验之后的帧来消除短实验的残影。
-
-读回每帧的完整矩阵，与生成相机轨迹对比：六组最大光心误差 < 3×10⁻¹⁶ m，最大旋转角误差 < 0.000002°。这是坐标变换和帧对齐验证，不是现实相机估计精度。100 帧实例模式在体素化之前排除 67,527 个动态采样点，保留 100 条 ID=5 的观测；可见质心与设计中心的最大差约 1.05 cm。100 帧时序模式的 1 个残点距最近静态面 0.83 m，说明低 P95 不能证明场景没有残影。
-
-可直接打开 [时序对比图](../outputs/static-scene/temporal/comparison.png)、[实例对比图](../outputs/static-scene/labelled/comparison.png)、[时序真值校验](../outputs/static-scene/temporal/validation.json)、[实例真值校验](../outputs/static-scene/labelled/validation.json)。真实 Origin 仍需在授权样本上核验度量、时间对齐和空间标注，检查稳定地标有无分层/重影；合成结果不能代替这一步。
+[质量报告](../outputs/reconstruction/sequence-labelled/quality.md) · [同步帧对照](../outputs/reconstruction/sequence-labelled/v0.04_t0.12/preview.png)。这些结果不是实录精度；需在授权样本中单独核验度量、同步和空间标注。
 
 ## Python 接口
 
