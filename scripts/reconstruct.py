@@ -54,18 +54,29 @@ def run_view(args):
     return 0
 
 
-def run_blockout(args):
-    from src.reconstruction.blockout import export_layout
-    count, faces = export_layout(args.layout, args.out)
-    print(f"{args.out}: {count} editable primitives, {faces} triangles")
-    return 0
-
-
 def add_session_commands(cmds):
-    p = cmds.add_parser("blockout", help="Build a director's greybox GLB from a staged primitive layout (no TSDF)")
-    p.add_argument("--layout", type=Path, required=True, help="director-blockout/v1 YAML layout, in local ENU metres")
-    p.add_argument("--out", type=Path, required=True, help="New .glb file; existing files are never replaced")
-    p.set_defaults(run=run_blockout)
+    p = cmds.add_parser("fit-cloud", help="Fit pyRANSAC-3D primitives to metric ENU XYZ observations")
+    p.add_argument("--cloud", type=Path, required=True, help="Point PLY in metres")
+    p.add_argument("--out", type=Path, required=True, help="New fit directory for make-primitives")
+    p.add_argument("--epsilon", type=float, default=.065, help="Point to surface tolerance (m)")
+    p.add_argument("--cell", type=float, default=.22, help="Support footprint raster spacing (m)")
+    p.add_argument("--min-support", type=int, default=90)
+    p.add_argument("--seed", type=int, default=27)
+    def run_cloud(args):
+        from src.reconstruction.cloud_fit import cli
+        return cli(args)
+    p.set_defaults(run=run_cloud)
+
+    p = cmds.add_parser("make-primitives", help="Export the fitted point-cloud planes and cylinders")
+    p.add_argument("--fit",type=Path,required=True,help="Directory with fit.json and support.npz")
+    p.add_argument("--out",type=Path,required=True,help="New output directory")
+    p.add_argument("--views",type=Path,help="NPZ: depth_m [N,H,W], K, T_world_camera, frame_ids")
+    def make_primitives(args):
+        from src.reconstruction.point_primitives import build
+        r=build(args.fit,args.out,args.views)
+        print(f"{args.out}: {r['counts']} ({r['mode']})")
+        return 0
+    p.set_defaults(run=make_primitives)
 
     p = cmds.add_parser("run", help="Reconstruct, export, evaluate, and open a session")
     p.add_argument("--session", type=Path, required=True)

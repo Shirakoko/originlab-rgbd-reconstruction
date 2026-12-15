@@ -27,5 +27,5 @@
     <g transform="translate(659 57)"><use href="#centres"/><path d="M218 1l12 12m0-12l-12 12" fill="none" stroke="#974125" stroke-width="1.7" stroke-dasharray="3 2"/></g>
   </g>
   <g class="line" marker-end="url(#arrow)"><path d="M279 96h42"/><path d="M591 96h43"/></g>
-  <text x="26" y="161" class="note">世界网格的局部切片</text><text x="341" y="161" class="note">按原始采样数合并位置与颜色</text><text x="657" y="161" class="note">输出离散点，不连接三角面</text>
+  <text x="26" y="161" class="note">世界网格的局部切片</text><text x="341" y="161" class="note">按原始采样数合并位置</text><text x="657" y="161" class="note">输出离散点，不连接三角面</text>
 </svg>
