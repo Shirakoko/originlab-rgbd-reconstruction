@@ -1,0 +1,7 @@
+/.venv/
+/data/
+/outputs/
+/configs/local*.yaml
+__pycache__/
+*.py[cod]
+.pytest_cache/

@@ -1,0 +1,34 @@
+# Only for the synthetic decoder fixture. These keys are not claims about Origin Lab files.
+schema_version: 1
+synthetic_fixture: true
+evidence: "Generated fixture: scripts/make_synthetic.py. Do not use for Origin Lab sessions."
+fps: {path: [fps]}
+frame_count: {path: [fixture_frame_count]}
+depth:
+  encoding: readme_log2_gray16
+  frame_key: [frame]
+  k: {path: [depth_transform, k]}
+  metric: null
+  # Alternative ONLY when the authorized sample contract confirms the README rule:
+  # metric: {rule: readme_relative_times_near_plane_cm, near_plane_cm: [verified_path], evidence: "..."}
+  intrinsics:
+    width: [fixture_pinhole, width]
+    height: [fixture_pinhole, height]
+    fx: [fixture_pinhole, fx]
+    fy: [fixture_pinhole, fy]
+    cx: [fixture_pinhole, cx]
+    cy: [fixture_pinhole, cy]
+    skew: {value: 0.0}
+    pixel_convention: "Synthetic, integer-valued pixel centers"
+pose:
+  frame_column: frame
+  position_columns: [fixture_x, fixture_y, fixture_z]
+  euler_columns: [fixture_pitch, fixture_yaw, fixture_roll]
+  qpc_column: fixture_qpc
+  position_unit: "fixture units"
+  euler_unit: "degrees (fixture)"
+  world_axes: "synthetic right-handed XYZ"
+  angle_convention: "independent fixture angles in stored pitch/yaw/roll order; no rotation model"
+camera_samples:
+  frame_key: [frame]
+  qpc_key: [qpc]

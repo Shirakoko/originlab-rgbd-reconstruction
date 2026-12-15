@@ -1,0 +1,42 @@
+schema_version: 1
+synthetic_fixture: true
+evidence: "src/fixtures/calibration.py defines every field and the analytic scene."
+fps: {path: [fps]}
+frame_count: {path: [count]}
+depth:
+  encoding: readme_log2_gray16
+  frame_key: [id]
+  k: {path: [Klog]}
+  metric: {rule: readme_relative_times_near_plane_cm, near_plane_cm: [near_plane_cm], evidence: "fixture_rule: axial m / 8"}
+  intrinsics:
+    matrix: [depth_K]
+    width: [w]
+    height: [h]
+    pixel_convention: "top-left sample center = (0,0)"
+reconstruction:
+  evidence: "Analytic contract in src/fixtures/calibration.py, metric-calibration-v1 only."
+  fixture_id: metric-calibration-v1
+  depth_kind: planar_z
+  depth_input: metric_cm
+  projection: rectified_depth_pinhole
+  pixel_center_offset: 0
+  native_camera_axes_in_rdf: [+z, +x, '-y']
+  native_world_axes_in_enu: [+y, +x, +z]
+  camera_handedness: left
+  world_handedness: left
+  pose:
+    representation: matrix
+    direction: world_to_camera
+    storage: column_major
+    vectors: column
+    translation_to_m: 0.01
+    frame_column: id
+    matrix_column: view_cm
+  rgb: {registration: same_raster}
+  normals:
+    registration: same_raster
+    encoding: rgb8_unorm
+    space: native_world
+    channel_axes: [+x, +y, +z]
+    channel_handedness: right
+    invalid_rgb: [[0, 0, 0]]

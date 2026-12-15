@@ -1,0 +1,7 @@
+av>=14,<19
+numpy>=1.26,<3
+opencv-python-headless>=4.10,<5
+pyarrow>=17,<25
+huggingface_hub>=1,<2
+PyYAML>=6,<7
+open3d>=0.19,<0.20
