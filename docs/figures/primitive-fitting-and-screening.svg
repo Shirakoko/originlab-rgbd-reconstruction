@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="532" viewBox="0 0 720 532" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">从平面候选到有界几何与深度筛选</title>
+  <desc id="desc">B：靠近平面的支持点用于拟合，其他点不进入这个候选。C：沿支持点分布生成有界平面，保留可分辨的孔洞，并将轮廓内划分为三角面。D：沿相机视线比较候选的首个命中与实测表面。两者接近表示吻合；候选明显在前方时，会挡住实测表面。</desc>
+  <style>
+    svg { --bg:#fbfcfd; --ink:#19313e; --sub:#405e6b; --edge:#537482; --rule:#c8d7de;
+          --blue:#245d87; --other:#7d939e; --green:#08665c; --surface:#d9f0e8; --rust:#a24530; }
+    @media (prefers-color-scheme:dark) {
+      svg { --bg:#16222a; --ink:#eaf3f6; --sub:#b7cdd5; --edge:#8faeb9; --rule:#48616b;
+            --blue:#9ac9ee; --other:#839ca7; --green:#86d6c7; --surface:#224943; --rust:#f2a18b; }
+    }
+    text { font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; fill:var(--ink); }
+    .heading { font-size:25px; font-weight:700; }
+    .label { font-size:22px; }
+    .note { font-size:20px; fill:var(--sub); }
+    .line { fill:none; stroke:var(--edge); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  </style>
+  <defs>
+    <g id="support">
+      <circle cx="26" cy="19" r="3"/><circle cx="51" cy="18" r="3"/><circle cx="78" cy="24" r="3"/>
+      <circle cx="105" cy="17" r="3"/><circle cx="130" cy="20" r="3"/><circle cx="147" cy="18" r="3"/>
+      <circle cx="30" cy="41" r="3"/><circle cx="54" cy="39" r="3"/><circle cx="86" cy="36" r="3"/>
+      <circle cx="124" cy="43" r="3"/><circle cx="147" cy="40" r="3"/><circle cx="172" cy="44" r="3"/>
+      <circle cx="202" cy="47" r="3"/><circle cx="26" cy="62" r="3"/><circle cx="53" cy="60" r="3"/>
+      <circle cx="126" cy="65" r="3"/><circle cx="154" cy="66" r="3"/><circle cx="181" cy="64" r="3"/>
+      <circle cx="208" cy="72" r="3"/><circle cx="30" cy="86" r="3"/><circle cx="59" cy="84" r="3"/>
+      <circle cx="86" cy="88" r="3"/><circle cx="111" cy="87" r="3"/><circle cx="142" cy="90" r="3"/>
+      <circle cx="176" cy="87" r="3"/><circle cx="207" cy="98" r="3"/><circle cx="29" cy="110" r="3"/>
+      <circle cx="58" cy="115" r="3"/><circle cx="86" cy="109" r="3"/><circle cx="107" cy="115" r="3"/>
+      <circle cx="124" cy="110" r="3"/><circle cx="151" cy="103" r="3"/><circle cx="183" cy="104" r="3"/>
+    </g>
+    <g id="camera">
+      <path d="M0-8h22V8H0z M22-3l10-6V9L22 3z"/>
+    </g>
+  </defs>
+  <rect width="720" height="532" fill="var(--bg)"/>
+
+  <text x="26" y="44" class="heading">B · 找到支持点</text>
+  <text x="387" y="44" class="heading">C · 沿点确定边界</text>
+  <g transform="matrix(1 .13 -.24 .90 82 72)">
+    <path d="M4-1h231v135H4z" class="line" stroke-dasharray="5 5"/>
+    <use href="#support" fill="var(--blue)"/>
+    <g fill="var(--other)" aria-hidden="true">
+      <circle cx="18" cy="-12" r="3"/><circle cx="211" cy="14" r="3"/><circle cx="248" cy="20" r="3"/>
+      <circle cx="243" cy="95" r="3"/><circle cx="6" cy="77" r="3"/><circle cx="157" cy="125" r="3"/>
+      <circle cx="172" cy="142" r="3"/><circle cx="36" cy="145" r="3"/><circle cx="7" cy="120" r="3"/>
+    </g>
+  </g>
+  <path d="M326 138h52m-9-7 9 7-9 7" class="line"/>
+  <g transform="matrix(1 .13 -.24 .90 441 72)">
+    <path d="M20 12H154V38H215V109H132V123H20Z M70 45H112V79H70Z"
+          fill="var(--surface)" fill-rule="evenodd" stroke="var(--green)" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M20 12L70 45 154 12 112 45 154 38 112 79 215 109 154 38
+             M20 12L70 79 20 123 M70 79L132 123 M70 79L132 109 112 79"
+          fill="none" stroke="var(--green)" stroke-width="1.1" stroke-opacity=".67"/>
+    <use href="#support" fill="var(--blue)" opacity=".67"/>
+  </g>
+  <circle cx="32" cy="238" r="4.5" fill="var(--blue)"/>
+  <text x="45" y="245" class="note">支持点</text>
+  <circle cx="137" cy="238" r="4.5" fill="var(--other)"/>
+  <text x="150" y="245" class="note">其他点</text>
+  <text x="387" y="245" class="note">按轮廓生成面，保留可分辨的孔洞</text>
+
+  <path d="M26 272h668" stroke="var(--rule)"/>
+  <text x="26" y="308" class="heading">D · 比较每条视线的首个命中</text>
+  <text x="525" y="344" text-anchor="middle" class="note">实测表面</text>
+  <path d="M525 352v110" class="line" stroke-dasharray="5 5"/>
+
+  <text x="26" y="382" class="label">候选甲</text>
+  <use href="#camera" x="131" y="375" class="line"/>
+  <path d="M170 375h355" class="line"/>
+  <circle cx="525" cy="375" r="7" fill="var(--green)" stroke="var(--bg)" stroke-width="2"/>
+  <text x="566" y="382" class="label" style="fill:var(--green)">深度吻合</text>
+
+  <text x="26" y="453" class="label">候选乙</text>
+  <use href="#camera" x="131" y="446" class="line"/>
+  <path d="M170 446h192" class="line"/>
+  <path d="M362 446h163" fill="none" stroke="var(--other)" stroke-width="1.7" stroke-dasharray="2 5"/>
+  <circle cx="362" cy="446" r="7" fill="var(--rust)" stroke="var(--bg)" stroke-width="2"/>
+  <text x="566" y="453" class="label" style="fill:var(--rust)">错误遮挡</text>
+
+  <text x="26" y="507" class="note">圆点是候选的首个命中位置。图中以一条视线为例，实际使用多个机位。</text>
+</svg>

@@ -62,6 +62,7 @@ def render(dest, geom, ref):
         scene = StudioPrimitives(geom/'primitives.glb',models,target)
         report.update(engine=info['engine'],version=info['version'],input_cloud_sha256=info['input_cloud_sha256'],fit_sha256=info['fit_sha256'],
                       primitive_glb_sha256=info['glb_sha256'],counts=info['counts'])
+        report['primitive_appearance'] = dict(material='uniform matte white',ground_grid=False)
     else:
         name = 'original-rough-white'
         labels = ('ORIGINAL / RGB','ROUGH / VERTEX COLOR','WHITE / SAME MESH')

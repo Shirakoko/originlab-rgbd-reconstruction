@@ -1,45 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="337" viewBox="0 0 920 337" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
-  <title id="title">原机位回放：首交点、阴影遮挡与同帧对照</title>
-  <desc id="desc">相机主射线先命中桌面，阴影射线检测到桌面遮挡。两组三栏视频均复用同帧原版和白模，分别比较顶点颜色与几何拟合。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">原机位回放时，一个像素如何取色和明暗</title>
+  <desc id="desc">左：相机射线先碰到桌面，该像素画桌面，射线若继续才会落到更远的地面。右：从地面上的点射向光源，桌面挡住了这条线，所以该点更暗。</desc>
   <style>
-    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #213946; font-size: 17px; }
-    .head { font-size: 21px; font-weight: 700; }
+    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #1e3340; font-size: 16px; }
+    .head { font-size: 20px; font-weight: 700; }
     .key { fill: #086b62; font-weight: 700; }
     .note { fill: #4b626e; font-size: 15px; }
-    .mono { font-family: Consolas, monospace; }
-    .line { fill: none; stroke: #4c6674; stroke-width: 1.8; stroke-linejoin: round; }
-    .ray { fill: none; stroke: #236793; stroke-width: 2.2; }
-    .rule { stroke: #cad6dc; fill: none; }
+    .rule { stroke: #d3dee3; fill: none; }
   </style>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M1 1l7 4-7 4" fill="none" stroke="#4c6674" stroke-width="1.5"/>
-    </marker>
-    <g id="sideTable"><path d="M183 121h84v6h-84z M219 127h10v54h-10z" fill="#c7d2d7" stroke="#5c7380" stroke-width="1.5"/><path d="M70 181h350" stroke="#778b94" stroke-width="1.5"/></g>
-    <g id="thumb"><path d="M8 51h85" stroke="#94a6ae"/><path d="M24 33h50v5H24z M47 38h5v13h-5z" stroke="#526674"/></g>
-  </defs>
-  <rect width="920" height="337" fill="#fbfcfd"/>
+  <rect width="960" height="400" fill="#fbfcfd"/>
+  <path d="M480 20 V312" class="rule"/>
 
-  <text x="24" y="36" class="head"><tspan class="key">A　</tspan>相机射线与最近交点</text>
-  <text x="475" y="36" class="head"><tspan class="key">B　</tspan>光源可见性（白模与拟合面片）</text>
-  <path d="M451 19v198 M24 224h872" class="rule"/>
-  <use href="#sideTable" transform="translate(5 0)"/><use href="#sideTable" transform="translate(449 0)"/>
-  <path d="M31 67h22v14H31z M53 70l7-4v13l-7-4z" fill="#d6e2e8" stroke="#536b77" stroke-width="1.5"/>
-  <text x="27" y="109" class="note">原机位</text>
-  <path d="M62 74L215 121" class="ray"/>
-  <path d="M215 121L410 181" fill="none" stroke="#7895a5" stroke-width="1.7" stroke-dasharray="5 4"/>
-  <circle cx="215" cy="121" r="5" fill="#08766b"/><text x="204" y="99" class="key">首交点</text>
-  <text x="323" y="205" class="note">被遮挡的地面</text>
-  <path d="M782 181L677 125" stroke="#a55932" stroke-width="2.3" fill="none"/>
-  <path d="M677 125L579 73" fill="none" stroke="#a55932" stroke-width="1.6" stroke-dasharray="5 4"/>
-  <circle cx="578" cy="72" r="8" fill="#f6e2bf" stroke="#986a31"/><text x="482" y="72" class="note">朝向光源</text>
-  <circle cx="782" cy="181" r="5" fill="#236793"/><circle cx="677" cy="125" r="5" fill="#974125"/>
-  <text x="693" y="113" class="note">遮挡</text><text x="754" y="205" class="note">地面采样点</text>
-  <text x="26" y="263" class="head"><tspan class="key">C　</tspan>同帧三栏</text>
-  <g transform="translate(204 239)">
-    <rect width="102" height="70" fill="#edf3f4" stroke="#80949e"/><rect x="106" width="102" height="70" fill="#f0f1f2" stroke="#80949e"/><rect x="212" width="102" height="70" fill="#f0f1f2" stroke="#80949e"/>
-    <use href="#thumb" x="0" fill="#93ada7"/><use href="#thumb" x="106" fill="#adb8bd"/><use href="#thumb" x="212" fill="#e1e6e9"/>
-  </g>
-  <text x="548" y="265">视频一：原版　｜　彩色粗模　｜　白模</text>
-  <text x="548" y="297">视频二：原版　｜　白模　｜　点云基本体</text>
+  <text x="28" y="38" class="head"><tspan class="key">A　</tspan>像素画最近的表面</text>
+  <path d="M32 268 H450" stroke="#7d919c" stroke-width="1.6"/>
+  <text x="32" y="292" class="note">地面</text>
+  <path d="M150 158 h180 v12 h-180 z M166 170 h10 v98 h-10 z M196 170 h10 v98 h-10 z" fill="#d5dee4" stroke="#5c7380" stroke-width="1.5"/>
+  <path d="M36 78 h26 v16 H36 z M62 81 l10 -6 v18 l-10 -6 z" fill="#d5e2ea" stroke="#405766" stroke-width="1.4"/>
+  <text x="36" y="70" class="note">相机</text>
+  <path d="M74 86 L220 158" fill="none" stroke="#236793" stroke-width="2.3"/>
+  <path d="M220 158 L443 268" fill="none" stroke="#7895a5" stroke-width="1.7" stroke-dasharray="5 4"/>
+  <circle cx="220" cy="158" r="5.5" fill="#08766b"/>
+  <text x="234" y="148" class="key">先碰到桌面</text>
+  <text x="332" y="248" class="note">不画地面</text>
+
+  <text x="508" y="38" class="head"><tspan class="key">B　</tspan>明暗看光有没有被挡住</text>
+  <path d="M508 268 H928" stroke="#7d919c" stroke-width="1.6"/>
+  <path d="M620 158 h190 v12 h-190 z M640 170 h10 v98 h-10 z M676 170 h10 v98 h-10 z" fill="#d5dee4" stroke="#5c7380" stroke-width="1.5"/>
+  <path d="M900 268 L696 158" fill="none" stroke="#a55932" stroke-width="2.3"/>
+  <path d="M696 158 L558 83" fill="none" stroke="#a55932" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <circle cx="548" cy="78" r="11" fill="#f6e2bf" stroke="#986a31" stroke-width="1.6"/>
+  <text x="566" y="74" class="note">光源</text>
+  <circle cx="696" cy="158" r="5.5" fill="#974125"/>
+  <circle cx="900" cy="268" r="5.5" fill="#236793"/>
+  <text x="710" y="146" fill="#974125">桌面挡住</text>
+  <text x="820" y="292" class="note">这一点更暗</text>
+
+  <path d="M28 324 H932" class="rule"/>
+  <text x="28" y="360" class="note">左图决定像素取哪张表面。右图从该点射向光源，被挡住就更暗。没有交点的像素保持背景色。</text>
 </svg>

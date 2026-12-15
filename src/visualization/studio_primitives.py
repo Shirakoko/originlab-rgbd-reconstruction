@@ -14,7 +14,7 @@ def metric_lines(p, footprint, period, width):
 
 
 class StudioPrimitives(ProxyScene):
-    def __init__(self, path, models, target):
+    def __init__(self, path, models, target, *, ground_grid=False):
         super().__init__(path)
         by_name={m['node']:m for m in models if 'node' in m}
         if set(self.node_names.values())!=set(by_name):
@@ -23,10 +23,12 @@ class StudioPrimitives(ProxyScene):
         self.origins=np.asarray([m['origin'] for m in order],dtype='f')
         self.axes=np.asarray([m['axis'] for m in order],dtype='f')
         self.curved=np.array([m['kind']=='cylinder' for m in order])
-        surfaces=trimesh.load_scene(path,process=False)
-        areas=np.array([surfaces.geometry[surfaces.graph[self.node_names[i]][1]].area
-                        for i in range(len(self.node_names))])
-        self.horizontal=(~self.curved)&(abs(self.axes[:,2])>.89)&(areas>=9.)
+        self.horizontal=np.zeros(len(order),dtype=bool)
+        if ground_grid:
+            surfaces=trimesh.load_scene(path,process=False)
+            areas=np.array([surfaces.geometry[surfaces.graph[self.node_names[i]][1]].area
+                            for i in range(len(self.node_names))])
+            self.horizontal=(~self.curved)&(abs(self.axes[:,2])>.89)&(areas>=9.)
         self.target=np.asarray(target,dtype='f')
         # Stationary local point lights augment a directional key; nothing sticks to the camera.
         self.lamps=np.array([[-9,8,5],[12,-8,8]],dtype='f')+self.target

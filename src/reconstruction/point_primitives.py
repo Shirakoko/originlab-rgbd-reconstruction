@@ -20,8 +20,11 @@ from src.reconstruction.publish import publish_new
 from src.reconstruction.review_export import TO_GLTF
 from src.visualization.proxy_depth import camera_rays, count_depth
 
+MATTE_WHITE = dict(name='Primitive matte white',baseColorFactor=[240,240,240,255],
+                   metallicFactor=0.,roughnessFactor=1.,doubleSided=True)
 
-def planar_surface(model,pts,cell,seed):
+
+def planar_surface(model,pts,cell,seed,footprint_pad=.48):
     """Trace supported regions on the detected plane, with holes, rather than enclosing a room in a quad."""
     tf=np.eye(4); tf[:3,:3]=axes(model['axis']); tf[:3,3]=model['origin']
     uv=(pts-tf[:3,3])@tf[:3,:2]
@@ -42,7 +45,7 @@ def planar_surface(model,pts,cell,seed):
             hole=contours[child]
             if cv2.contourArea(hole)>=4: holes.append(hole[:,0,:]*cell+offset)
             child=hierarchy[0,child,0]
-        poly=Polygon(ring,holes).buffer(0).buffer(cell*.48,join_style='round').simplify(cell*.55)
+        poly=Polygon(ring,holes).buffer(0).buffer(cell*footprint_pad,join_style='round').simplify(cell*.55)
         polygons.extend(g for g in shapely.get_parts(poly) if g.geom_type=='Polygon' and g.area>=2*cell**2)
     if not polygons: return None
     dims=dict(cell_m=cell,holes=sum(len(x.interiors) for x in polygons),
@@ -80,8 +83,8 @@ def planar_surface(model,pts,cell,seed):
     return mesh,tf,dims,kind
 
 
-def bounded(model,pts,cell,seed):
-    if model['kind']=='plane': return planar_surface(model,pts,cell,seed)
+def bounded(model,pts,cell,seed,footprint_pad=.48):
+    if model['kind']=='plane': return planar_surface(model,pts,cell,seed,footprint_pad)
     if model['kind']!='cylinder': raise ValueError('Unknown pyRANSAC primitive')
     tf=np.eye(4); tf[:3,:3]=axes(model['axis'])
     c=np.asarray(model['origin']); n=tf[:3,2]
@@ -93,7 +96,10 @@ def bounded(model,pts,cell,seed):
 
 
 class Views:
-    def __init__(self,path):
+    def __init__(self,path,front_penalty=2.):
+        if not np.isfinite(front_penalty) or front_penalty<=0:
+            raise ValueError('Front penalty must be positive and finite')
+        self.front_penalty=front_penalty
         with np.load(path,allow_pickle=False) as f:
             self.obs, self.ids = f['depth_m'], f['frame_ids'].tolist()
             poses, K = f['T_world_camera'], f['K']
@@ -145,13 +151,17 @@ class Views:
         obs=self.obs.ravel(); z=z.ravel()
         idx=np.flatnonzero(np.isfinite(z)&np.isfinite(obs)&(obs>0))
         z=z[idx]; diff=z-obs[idx]; tol=np.maximum(.28,.025*obs[idx])
-        value=np.where(abs(diff)<=tol,1.,np.where(diff<0,-2.,0.)).astype('f')
+        value=np.where(abs(diff)<=tol,1.,np.where(diff<0,-self.front_penalty,0.)).astype('f')
         return idx,z,value
 
-def build(fit_dir, out, views=None):
+def build(fit_dir, out, views=None, *, front_penalty=2., footprint_pad=.48):
     fit_dir,out = Path(fit_dir), Path(out)
     if out.exists():
         raise FileExistsError(out)
+    if not 0 <= footprint_pad <= 1:
+        raise ValueError('Footprint pad must be between 0 and 1 cell')
+    if views is None and front_penalty!=2.:
+        raise ValueError('Front penalty requires registered depth views')
     fit = json.loads((fit_dir/'fit.json').read_text())
     if fit.get('engine')!='pyRANSAC-3D' or fit.get('support_sha256')!=sha256(fit_dir/'support.npz'):
         raise ValueError('Only point-cloud fits are supported')
@@ -161,17 +171,17 @@ def build(fit_dir, out, views=None):
     if (pts.shape!=(len(labels),3) or labels.ndim!=1 or labels.dtype.kind not in 'iu'
             or not len(labels) or not np.isfinite(pts).all() or labels.min() < -1 or labels.max()>=len(models)):
         raise ValueError('Invalid point-support bundle')
-    gate = Views(views) if views else None
+    gate = Views(views,front_penalty) if views else None
     scene = trimesh.Scene()
     coordinates = np.eye(4); coordinates[:3,:3] = TO_GLTF
-    material = PBRMaterial(name='Cloud primitives',baseColorFactor=[215,215,215,255],doubleSided=True)
+    material = PBRMaterial(**MATTE_WHITE)
     records, keep = [], []
     meshes={}; hits={}
     for i,model in enumerate(models):
         points = pts[labels==i]
         if len(points)!=model['support']:
             raise ValueError(f'Support count mismatch: {i}')
-        shape=bounded(model,points,fit['settings']['cell_m'],fit['settings']['seed']+i)
+        shape=bounded(model,points,fit['settings']['cell_m'],fit['settings']['seed']+i,footprint_pad)
         if shape is None:
             records.append(dict(fit_index=i,kind=model['kind'],accepted=False,reason='no resolved footprint'))
             continue
@@ -217,6 +227,9 @@ def build(fit_dir, out, views=None):
                       support_sha256=sha256(fit_dir/'support.npz'),glb_sha256=sha256(path),
                       counts=dict(Counter(s['kind'] for s in keep)),triangles=sum(len(m.faces) for m in check.geometry.values()),
                       mode='depth_screened' if gate else 'geometry_only',selection_frames=gate.ids if gate else [],
+                      selection_settings=dict(front_penalty=front_penalty if gate else None,
+                                              footprint_pad_cells=footprint_pad),
+                      material=MATTE_WHITE,
                       candidates=records)
         (stage/'parameters.json').write_text(json.dumps(report,indent=2,allow_nan=False),encoding='utf-8')
         publish_new(stage,out)

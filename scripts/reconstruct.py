@@ -71,9 +71,11 @@ def add_session_commands(cmds):
     p.add_argument("--fit",type=Path,required=True,help="Directory with fit.json and support.npz")
     p.add_argument("--out",type=Path,required=True,help="New output directory")
     p.add_argument("--views",type=Path,help="NPZ: depth_m [N,H,W], K, T_world_camera, frame_ids")
+    p.add_argument("--front-penalty",type=float,default=2.,help="Cost of a false foreground hit relative to a correct hit (requires --views)")
+    p.add_argument("--footprint-pad",type=float,default=.48,help="Extend each plane boundary by this fraction of the cell width (0–1)")
     def make_primitives(args):
         from src.reconstruction.point_primitives import build
-        r=build(args.fit,args.out,args.views)
+        r=build(args.fit,args.out,args.views,front_penalty=args.front_penalty,footprint_pad=args.footprint_pad)
         print(f"{args.out}: {r['counts']} ({r['mode']})")
         return 0
     p.set_defaults(run=make_primitives)

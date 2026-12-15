@@ -1,31 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="189" viewBox="0 0 920 189" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
-  <title id="title">静态点云的体素聚合与离群点过滤</title>
-  <desc id="desc">局部切片中每个占用体素的样本被聚合为一个质心，统计离群点过滤剔除邻域距离异常的点；结果为点而非三角网格。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="328" viewBox="0 0 960 328" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">静态点如何收成拟合用的点云</title>
+  <desc id="desc">同一体素里的多次观测合并为一个质心，位置按命中次数加权，不必落在格子正中。远离其他点的离群点被去掉。输出是点，不是三角网格。</desc>
   <style>
-    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #213946; font-size: 17px; }
-    .head { font-size: 21px; font-weight: 700; }
-    .key { fill: #086b62; font-weight: 700; }
+    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #1e3340; font-size: 16px; }
+    .head { font-size: 20px; font-weight: 700; }
     .note { fill: #4b626e; font-size: 15px; }
-    .mono { font-family: Consolas, monospace; }
-    .line { fill: none; stroke: #4c6674; stroke-width: 1.8; stroke-linejoin: round; }
-    .ray { fill: none; stroke: #236793; stroke-width: 2.2; }
-    .rule { stroke: #cad6dc; fill: none; }
+    .line { fill: none; stroke: #4c6674; stroke-width: 1.8; }
   </style>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M1 1l7 4-7 4" fill="none" stroke="#4c6674" stroke-width="1.5"/>
-    </marker>
-    <g id="lattice"><rect width="234" height="75" fill="#eef4f6"/><path d="M0 0h234v75H0z M26 0v75m26-75v75m26-75v75m26-75v75m26-75v75m26-75v75m26-75v75m26-75v75 M0 26h234M0 52h234" stroke="#c3d2d8" fill="none"/></g>
-    <g id="centres"><circle cx="39" cy="43" r="4.5"/><circle cx="80.33" cy="43" r="4.5"/><circle cx="112" cy="41.5" r="4.5"/><circle cx="149" cy="44.5" r="4.5"/></g>
-  </defs>
-  <rect width="920" height="189" fill="#fbfcfd"/>
+  <rect width="960" height="328" fill="#fbfcfd"/>
 
-  <text x="26" y="34" class="head">静态采样</text><text x="341" y="34" class="head">每格一个质心</text><text x="657" y="34" class="head">离群点过滤</text>
+  <text x="36" y="36" class="head">1　多次观测</text>
+  <text x="352" y="36" class="head">2　每格一个质心</text>
+  <text x="668" y="36" class="head">3　去掉离群点</text>
+
+  <defs>
+    <g id="cells">
+      <rect width="184" height="92" fill="#f3f7f8"/>
+      <path d="M0 0 h184 v92 h-184 z M46 0 v92 M92 0 v92 M138 0 v92 M0 46 h184" fill="none" stroke="#c5d4db" stroke-width="1.3"/>
+    </g>
+  </defs>
+
+  <use href="#cells" x="36" y="78"/>
+  <use href="#cells" x="352" y="78"/>
+  <use href="#cells" x="668" y="78"/>
+
   <g fill="#236793">
-    <g transform="translate(31 57)"><use href="#lattice"/><g fill="#236793"><circle cx="33" cy="42" r="3"/><circle cx="40" cy="47" r="3"/><circle cx="44" cy="39" r="3"/><circle cx="79" cy="42" r="3"/><circle cx="80" cy="47" r="3"/><circle cx="82" cy="40" r="3"/><circle cx="108" cy="44" r="3"/><circle cx="116" cy="39" r="3"/><circle cx="147" cy="43" r="3"/><circle cx="151" cy="46" r="3"/><circle cx="224" cy="7" r="3"/></g></g>
-    <g transform="translate(344 57)"><use href="#lattice"/><use href="#centres"/><circle cx="224" cy="7" r="4.5"/></g>
-    <g transform="translate(659 57)"><use href="#centres"/><path d="M218 1l12 12m0-12l-12 12" fill="none" stroke="#974125" stroke-width="1.7" stroke-dasharray="3 2"/></g>
+    <g transform="translate(36 124)">
+      <circle cx="8" cy="28" r="3.5"/><circle cx="16" cy="38" r="3.5"/><circle cx="24" cy="30" r="3.5"/>
+      <circle cx="50" cy="30" r="3.5"/><circle cx="58" cy="40" r="3.5"/><circle cx="66" cy="28" r="3.5"/>
+      <circle cx="98" cy="8" r="3.5"/><circle cx="110" cy="16" r="3.5"/>
+    </g>
+    <circle cx="197" cy="100" r="3.5" fill="#974125"/>
   </g>
-  <g class="line" marker-end="url(#arrow)"><path d="M279 96h42"/><path d="M591 96h43"/></g>
-  <text x="26" y="161" class="note">世界网格的局部切片</text><text x="341" y="161" class="note">按原始采样数合并位置</text><text x="657" y="161" class="note">输出离散点，不连接三角面</text>
+  <text x="197" y="70" text-anchor="middle" fill="#974125" font-size="14">离群</text>
+
+  <g fill="#08766b">
+    <g transform="translate(352 124)">
+      <circle cx="16" cy="32" r="6"/>
+      <circle cx="58" cy="32.7" r="6"/>
+      <circle cx="104" cy="12" r="6"/>
+    </g>
+    <circle cx="513" cy="100" r="3.5" fill="#974125"/>
+  </g>
+
+  <g fill="#08766b" transform="translate(668 124)">
+    <circle cx="16" cy="32" r="6"/>
+    <circle cx="58" cy="32.7" r="6"/>
+    <circle cx="104" cy="12" r="6"/>
+  </g>
+  <path d="M821 92 l16 16 M837 92 l-16 16" fill="none" stroke="#974125" stroke-width="2.2"/>
+
+  <path d="M240 124 H332" class="line"/>
+  <path d="M332 124 l-8 -5 v10 z" fill="#4c6674"/>
+  <path d="M556 124 H648" class="line"/>
+  <path d="M648 124 l-8 -5 v10 z" fill="#4c6674"/>
+
+  <text x="36" y="206" class="note">一格里可以有很多次命中。</text>
+  <text x="36" y="230" class="note">右上角那点离群。</text>
+  <text x="352" y="206" class="note">位置按命中次数加权，</text>
+  <text x="352" y="230" class="note">所以不在格子正中。</text>
+  <text x="668" y="206" class="note">离群点去掉。</text>
+  <text x="668" y="230" class="note">留下的是点，不连成面。</text>
+
+  <path d="M36 258 H924" stroke="#d3dee3"/>
+  <text x="36" y="292" class="note">小点是一次观测，大点是质心。拟合器只接收这些点。</text>
 </svg>

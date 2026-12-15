@@ -110,10 +110,20 @@ def fuse(dest):
     print(report,flush=True)
 
 
-def make_stage(fit,out):
+def depth_report(scene, ids, poses, K, h, w, depth):
     from collections import Counter
+    from src.visualization.proxy_depth import camera_rays, count_depth
+    counts = Counter()
+    for i in ids:
+        rays = camera_rays(K,poses[i],w,h,5)
+        counts.update(count_depth(scene.depth(rays),depth(i)[::5,::5]))
+    counts['misses'] = counts['observed']-counts['hits']
+    return dict(counts)
+
+
+def make_stage(fit,out,*,front_penalty=2.,footprint_pad=.48):
     from src.reconstruction.point_primitives import build
-    from src.visualization.proxy_depth import ProxyScene, camera_rays, count_depth
+    from src.visualization.proxy_depth import ProxyScene
     _, ids, poses, K, h, w, depth = inputs()
     _, unique = np.unique(ids,return_index=True)
     unique = np.sort(unique)
@@ -123,13 +133,9 @@ def make_stage(fit,out):
         k = K.copy(); k[:2] /= 5
         np.savez(packet,K=k,T_world_camera=poses[select],frame_ids=select,
                  depth_m=np.stack([depth(i)[::5,::5] for i in select]))
-        report = build(fit,out,packet)
+        report = build(fit,out,packet,front_penalty=front_penalty,footprint_pad=footprint_pad)
     scene = ProxyScene(out/'primitives.glb')
-    counts = Counter()
-    for i in check:
-        rays = camera_rays(K,poses[i],w,h,5)
-        counts.update(count_depth(scene.depth(rays),depth(i)[::5,::5]))
-    counts['misses'] = counts['observed']-counts['hits']
+    counts = depth_report(scene, check, poses, K, h, w, depth)
     (out/'depth-check.json').write_text(json.dumps(dict(selection=select.tolist(),check=check.tolist(),
         metrics=counts,scope='Disjoint screening/check camera keys; both are input views of the fused point cloud.'),
         indent=2),encoding='utf-8')
@@ -141,13 +147,15 @@ def main():
     parser.add_argument('step',choices=['cloud','stage'])
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--fit',type=Path)
+    parser.add_argument('--front-penalty',type=float,default=2.,help='Penalty for erroneous foreground hits (stage only)')
+    parser.add_argument('--footprint-pad',type=float,default=.48,help='Plane boundary padding as a fraction of the cell width (stage only)')
     args = parser.parse_args()
     if args.step=='cloud':
         fuse(args.out)
     else:
         if args.fit is None:
             parser.error('stage needs --fit')
-        make_stage(args.fit,args.out)
+        make_stage(args.fit,args.out,front_penalty=args.front_penalty,footprint_pad=args.footprint_pad)
 
 
 if __name__=='__main__':

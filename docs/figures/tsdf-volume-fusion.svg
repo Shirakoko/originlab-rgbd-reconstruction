@@ -1,91 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="642" viewBox="0 0 920 642"
-     role="img" aria-labelledby="title desc" xml:lang="zh-CN">
-  <title id="title">多帧深度的 TSDF 融合与零等值面提取</title>
-  <desc id="desc">上图：相机沿光轴观测到三米处的表面，前方为正，后方负值仅在截断带内更新。左下：两个机位对同一世界体素的等权 TSDF 观测为 0.2 和 0.4，融合值为 0.3。右下：一个立方单元的一个角为负，其余七角为正；在三条异号边上插值得到三个零点，连接成一个三角面。</desc>
-  <defs>
-    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">
-      <rect width="8" height="8" fill="#f0f2f4"/>
-      <path d="M-2 2l4-4m-2 10l8-8m-2 10l4-4" fill="none" stroke="#c3cbd2" stroke-width="1"/>
-    </pattern>
-    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse" x="64" y="380">
-      <path d="M24 0H0V24" fill="none" stroke="#c6d4dc" stroke-width="1.2"/>
-    </pattern>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M1 1l7 4-7 4" fill="none" stroke="#445866" stroke-width="1.5"/>
-    </marker>
-    <g id="positive"><circle r="7" fill="#fff" stroke="#236793" stroke-width="1.6"/><path d="M-3.6 0h7.2M0-3.6v7.2" stroke="#236793" stroke-width="1.6"/></g>
-    <g id="negative"><circle r="7" fill="#fff" stroke="#a94628" stroke-width="1.6"/><path d="M-3.6 0h7.2" stroke="#a94628" stroke-width="1.6"/></g>
-    <g id="zero"><circle r="5" fill="#fff" stroke="#08766b" stroke-width="2.5"/></g>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="352" viewBox="0 0 860 352" role="img" aria-labelledby="title desc" xml:lang="zh-CN">
+  <title id="title">多帧深度如何融合成网格</title>
+  <desc id="desc">A：沿视线，表面前方为正，表面后方的有限范围为负，更远的区域略过。B：多帧更新同一世界体素，取有效距离估计的平均值。C：在符号相反的网格边上插出零点，再连接成三角面。</desc>
   <style>
-    text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif; fill: #1e3340; }
-    .head { font-size: 22px; font-weight: 700; }
-    .small { font-size: 16px; }
-    .note { font-size: 15px; fill: #4b626e; }
-    .code { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 19px; }
-    .id { font-family: Consolas, monospace; font-size: 20px; font-weight: 700; fill: #08766b; }
-    .blue { fill: #215e85; } .rust { fill: #974125; } .green { fill: #086c62; }
+    svg { --bg:#fbfcfd; --ink:#19313e; --sub:#425f6c; --rule:#c6d6dc; --edge:#577583;
+          --blue:#205d85; --blue-fill:#dceef7; --rust:#9a412d; --rust-fill:#f8e6dd; --teal:#08665c; --teal-fill:#beeadf; }
+    @media (prefers-color-scheme:dark) {
+      svg { --bg:#16222a; --ink:#eaf3f6; --sub:#b7cdd5; --rule:#48616b; --edge:#8faeb9;
+            --blue:#a0cdec; --blue-fill:#263d50; --rust:#f6ac96; --rust-fill:#4c3231; --teal:#8ed9cc; --teal-fill:#28534e; }
+    }
+    text { font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; fill:var(--ink); }
+    .head { font-size:25px; font-weight:700; }
+    .note { font-size:21px; fill:var(--sub); }
+    .key { fill:var(--teal); font-weight:700; }
+    .line { fill:none; stroke:var(--edge); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   </style>
-  <rect width="920" height="642" fill="#fbfcfd"/>
-  <path d="M28 303H892M459 325V617" fill="none" stroke="#ced8de"/>
+  <defs>
+    <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse">
+      <rect width="9" height="9" fill="var(--bg)"/>
+      <path d="M-2 2l4-4M0 9l9-9m-2 11 4-4" fill="none" stroke="var(--rule)" stroke-width="1.5"/>
+    </pattern>
+    <g id="positive">
+      <circle r="7" fill="var(--bg)" stroke="var(--blue)" stroke-width="1.6"/>
+      <path d="M-3.5 0h7M0-3.5v7" stroke="var(--blue)" stroke-width="1.6"/>
+    </g>
+    <g id="negative">
+      <circle r="7" fill="var(--bg)" stroke="var(--rust)" stroke-width="1.6"/>
+      <path d="M-3.5 0h7" stroke="var(--rust)" stroke-width="1.6"/>
+    </g>
+    <circle id="zero" r="5" fill="var(--bg)" stroke="var(--teal)" stroke-width="2.2"/>
+  </defs>
+  <rect width="860" height="352" fill="var(--bg)"/>
+  <path d="M286 20v312M573 20v312" stroke="var(--rule)"/>
 
-  <!-- A: central-ray example. The horizontal scale within the colour band is linear. -->
-  <text x="30" y="40" class="id">A</text><text x="64" y="40" class="head">单帧观测：深度与距离符号</text>
-  <text x="190" y="90" class="small">光轴方向</text>
-  <text x="510" y="88" class="small green" text-anchor="middle">观测表面</text>
-  <path d="M35 131h34v24H35z M69 137l13-8v28l-13-8z" fill="#d4dee4" stroke="#405766" stroke-width="1.7"/>
-  <text x="58" y="186" class="small" text-anchor="middle">相机</text>
-  <rect x="120" y="114" width="390" height="58" fill="#dceefa"/>
-  <rect x="510" y="114" width="192" height="58" fill="#f9e2d6"/>
-  <rect x="702" y="114" width="164" height="58" fill="url(#hatch)"/>
-  <path d="M88 144H887" fill="none" stroke="#445866" stroke-width="1.4" marker-end="url(#arrow)"/>
-  <path d="M702 108v73" stroke="#788893" stroke-dasharray="4 4"/>
-  <path d="M510 99v84" stroke="#08766b" stroke-width="3"/>
-  <use href="#positive" x="470" y="144"/><use href="#zero" x="510" y="144"/><use href="#negative" x="550" y="144"/>
-  <text x="288" y="136" class="small blue" text-anchor="middle">表面前方：正</text>
-  <text x="613" y="136" class="small rust" text-anchor="middle">表面后方：负</text>
-  <text x="784" y="136" class="small" text-anchor="middle">本帧不更新</text>
-  <path d="M470 155v25l-14 14 M510 183v32 M550 155v25l14 14" fill="none" stroke="#7a8d98"/>
-  <text x="447" y="210" class="small blue" text-anchor="end">2.9 m</text>
-  <text x="510" y="237" class="small green" text-anchor="middle">3.0 m</text>
-  <text x="573" y="210" class="small rust">3.1 m</text>
-  <path d="M510 250v6h192v-6" fill="none" stroke="#9a644d" stroke-width="1.5"/>
-  <text x="606" y="280" class="note" text-anchor="middle">表面后方截断距离 μ = 0.48 m</text>
-  <text x="38" y="263" class="note">光轴局部剖面</text>
-  <text x="38" y="284" class="note">深度读数 Z = 3.0 m</text>
+  <text x="22" y="45" class="head"><tspan class="key">A · </tspan>单帧定位表面</text>
+  <text x="131" y="92" text-anchor="middle" class="note">观测表面</text>
+  <rect x="32" y="112" width="99" height="42" fill="var(--blue-fill)"/>
+  <rect x="131" y="112" width="64" height="42" fill="var(--rust-fill)"/>
+  <rect x="195" y="112" width="69" height="42" fill="url(#hatch)"/>
+  <path d="M131 102v60" stroke="var(--teal)" stroke-width="2.8"/>
+  <text x="81" y="142" text-anchor="middle" class="head" style="fill:var(--blue)">＋</text>
+  <text x="164" y="142" text-anchor="middle" class="head" style="fill:var(--rust)">−</text>
+  <path d="M35 179h226m-7-5 7 5-7 5" class="line"/>
+  <text x="148" y="207" text-anchor="middle" class="note">沿视线由近到远</text>
+  <text x="28" y="250" class="note">正值：表面前方</text>
+  <text x="28" y="282" class="note">负值：表面后方的截断范围</text>
+  <text x="28" y="314" class="note">斜线区：本帧略过</text>
 
-  <!-- B: rays from two optical centres address the same sample in world coordinates. -->
-  <text x="30" y="349" class="id">B</text><text x="64" y="349" class="head">同一体素的跨帧融合</text>
-  <rect x="64" y="380" width="336" height="144" fill="#f0f5f8"/>
-  <rect x="64" y="380" width="336" height="144" fill="url(#grid)"/>
-  <path d="M310 380v144" stroke="#08766b" stroke-width="3"/>
-  <text x="324" y="403" class="note green">表面</text>
-  <rect x="256" y="428" width="24" height="24" fill="#d2e4ef" stroke="#326a8a" stroke-width="1.7"/>
-  <g fill="none" stroke="#4c7189" stroke-width="2">
-    <path d="M110 405L268 440 310 449.3"/>
-    <path d="M110 505L268 440 310 422.7" stroke-dasharray="7 4"/>
+  <text x="307" y="45" class="head"><tspan class="key">B · </tspan>多帧融合到同一格</text>
+  <path d="M372 101h156v104H372zM372 127h156m-156 26h156m-156 26h156m-130-78v104m26-104v104m26-104v104m26-104v104m26-104v104" fill="none" stroke="var(--rule)"/>
+  <rect x="424" y="127" width="26" height="26" fill="var(--blue-fill)" stroke="var(--blue)" stroke-width="1.7"/>
+  <text x="312" y="92" class="note">帧 1</text>
+  <text x="312" y="220" class="note">帧 2</text>
+  <path d="M328 105l109 35-109 52" class="line"/>
+  <path d="M437 140l24 7.7m-24-7.7 48-22.9" class="line" stroke-dasharray="4 3"/>
+  <circle cx="437" cy="140" r="4.5" fill="var(--blue)"/>
+  <circle cx="461" cy="147.7" r="4.5" fill="var(--teal)"/>
+  <circle cx="485" cy="117.1" r="4.5" fill="var(--teal)"/>
+  <text x="451" y="239" text-anchor="middle" class="note">同一世界体素</text>
+  <text x="430" y="279" text-anchor="middle" class="note">两帧估计：+0.20 与 +0.40</text>
+  <text x="430" y="318" text-anchor="middle" class="head key">平均值 +0.30</text>
+
+  <text x="594" y="45" class="head"><tspan class="key">C · </tspan>提取三角面</text>
+  <g class="line">
+    <path d="M632 225V116H747V225Z M632 116l46-29h115v109l-46 29m0-109 46-29"/>
+    <path d="M632 225l46-29V87m0 109h115" stroke-dasharray="4 4"/>
   </g>
-  <circle cx="110" cy="405" r="4" fill="#4c7189"/><circle cx="110" cy="505" r="4" fill="#4c7189"/>
-  <text x="71" y="399" class="small">帧 1</text><text x="71" y="502" class="small">帧 2</text>
-  <circle cx="268" cy="440" r="4" fill="#235675"/>
-  <path d="M263 453l-13 25h-40" fill="none" stroke="#566f7c"/>
-  <text x="153" y="500" class="small">世界体素 X</text>
-  <text x="38" y="558" class="note">等权示例 · 归一化 TSDF</text>
-  <text x="38" y="591" class="code">(0.20 + 0.40) / 2 = 0.30</text>
-
-  <!-- C: one negative corner; each adjacent edge is intersected at its midpoint. -->
-  <text x="486" y="349" class="id">C</text><text x="520" y="349" class="head">零等值面提取</text>
-  <g fill="none" stroke="#627885" stroke-width="1.7" stroke-linejoin="round">
-    <path d="M570 437h102v92H570z M570 437l43-30h102v92l-43 30 M672 437l43-30"/>
-    <path d="M613 407v92h102 M613 499l-43 30" stroke-dasharray="5 4" stroke="#93a3ad"/>
-  </g>
-  <path d="M621 437L570 483 591.5 422Z" fill="#a4ded4" stroke="#08766b" stroke-width="2.6"/>
-  <use href="#negative" x="570" y="437"/>
-  <use href="#positive" x="672" y="437"/><use href="#positive" x="570" y="529"/><use href="#positive" x="672" y="529"/>
-  <use href="#positive" x="613" y="407"/><use href="#positive" x="715" y="407"/><use href="#positive" x="715" y="499"/><use href="#positive" x="613" y="499"/>
-  <use href="#zero" x="621" y="437"/><use href="#zero" x="570" y="483"/><use href="#zero" x="591.5" y="422"/>
-  <path d="M621 437l23-47h84" fill="none" stroke="#52867f" stroke-width="1.25"/>
-  <text x="737" y="395" class="small green">边上零点</text>
-  <text x="491" y="566" class="small">一个角为负，其余七角为正。</text>
-  <text x="491" y="594" class="small">三条异号边上的零点构成一个三角面。</text>
+  <path d="M689.5 225L632 170.5 655 210.5Z" fill="var(--teal-fill)" stroke="var(--teal)" stroke-width="2"/>
+  <use href="#negative" x="632" y="225"/>
+  <use href="#positive" x="632" y="116"/><use href="#positive" x="747" y="116"/><use href="#positive" x="747" y="225"/>
+  <use href="#positive" x="678" y="87"/><use href="#positive" x="793" y="87"/><use href="#positive" x="793" y="196"/><use href="#positive" x="678" y="196"/>
+  <use href="#zero" x="689.5" y="225"/><use href="#zero" x="632" y="170.5"/><use href="#zero" x="655" y="210.5"/>
+  <text x="601" y="279" class="note">按边两端的值估计零点</text>
+  <text x="601" y="314" class="note">这一单元的零点连成三角面</text>
 </svg>

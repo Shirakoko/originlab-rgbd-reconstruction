@@ -32,6 +32,10 @@ def test_studio_pass_preserves_open_plane_silhouette(tmp_path):
     im,stats=p.render(rays,48.,telemetry=True)
     assert hit.any() and not hit.all()
     np.testing.assert_array_equal(hit,np.any(im!=[44,51,58],axis=-1))
+    assert stats['ground_pixels']==0
+    guided=StudioPrimitives(path,[model],[0,0,0],ground_grid=True)
+    overlay,stats=guided.render(rays,48.,telemetry=True)
     assert stats['ground_pixels']==hit.sum() and stats['dominant_grey_fraction']<.5
+    np.testing.assert_array_equal(hit,np.any(overlay!=[44,51,58],axis=-1))
     with pytest.raises(ValueError,match='fitted surfaces'):
         StudioPrimitives(path,[],[0,0,0])
